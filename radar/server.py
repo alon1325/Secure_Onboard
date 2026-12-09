@@ -42,7 +42,7 @@ from radar.actions import Executor, UnsupportedAction, action_id, carry_out
 from radar.audit import AuditLog
 from radar.models import Action, Event, Identity
 from radar.scoring import ScoreCard, points
-from radar.state import DEFAULT_DIR
+from radar.state import SESSION_FILE
 
 LOOPBACK = "127.0.0.1"
 TOKEN_HEADER = "x-radar-token"
@@ -245,6 +245,10 @@ def create_app(
         html = live.render_live(snap(), execute_enabled=execute_enabled, executable=_executable)
         return HTMLResponse(html, headers=PAGE_HEADERS)
 
+    @app.get("/favicon.ico")
+    def favicon():
+        return Response(status_code=204)  # no icon; avoids a console error on every load
+
     @app.get("/static/{name}")
     def static(name: str):
         found = live.static_file(f"/static/{name}")
@@ -384,4 +388,4 @@ def serve(app: FastAPI, host: str, port: int) -> None:  # pragma: no cover - nee
     uvicorn.run(app, host=host, port=port, log_level="warning", access_log=False)
 
 
-SESSION_FILE = DEFAULT_DIR / "session.json"
+__all__ = ["SESSION_FILE", "Snapshot", "create_app", "login_url", "new_token", "serve", "write_session"]

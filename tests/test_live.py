@@ -161,6 +161,10 @@ def test_static_files_are_served(s, path, ctype):
     assert r.status == 200 and r.headers["content-type"].startswith(ctype)
 
 
+def test_favicon_is_an_empty_answer_not_a_404(s):
+    assert request(s.app, "GET", "/favicon.ico").status == 204
+
+
 @pytest.mark.parametrize("path", ["/static/server.py", "/static/..%2Fserver.py", "/static/export.py"])
 def test_only_listed_static_files(s, path):
     assert request(s.app, "GET", path).status == 404

@@ -12,6 +12,8 @@ from datetime import datetime
 from pathlib import Path
 
 DEFAULT_DIR = Path(".radar")
+# Written by `radar serve` (URL and run token), read by `radar open`.
+SESSION_FILE = DEFAULT_DIR / "session.json"
 
 
 def load_first_seen(path: Path) -> dict[str, datetime]:

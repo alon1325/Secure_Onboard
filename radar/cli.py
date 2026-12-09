@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import json
+import re
 import sys
+import threading
+import urllib.request
+import webbrowser
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Sequence
+from typing import Callable, Sequence
 
 from radar.engine import analyze
 from radar.export import export_site
@@ -15,6 +20,7 @@ from radar.scenarios.base import Scenario
 from radar.scenarios.demo_org import build_demo_org
 from radar.scenarios.evaluate import evaluate, render_report
 from radar.scoring import ScoreCard
+from radar.state import SESSION_FILE
 
 _LEVEL_ORDER = {"urgent": 0, "review": 1, "ok": 2}
 
@@ -125,7 +131,10 @@ def cmd_serve(args: argparse.Namespace) -> int:
             now = datetime.now(timezone.utc)
             sc = SCENARIOS[args.scenario](now)
             cards = run(sc.identities, sc.events, now=now)
-            return server.Snapshot(f"scenario: {args.scenario}", now, tuple(sc.identities), sc.events, tuple(cards))
+            return server.Snapshot(
+                f"scenario: {args.scenario}", now, tuple(sc.identities), sc.events, tuple(cards),
+                synthetic=True,
+            )
 
     executor = GitHubExecutor(lambda: GitHubClient(get_secret("GITHUB_WRITE_TOKEN")))
     token = server.new_token()
@@ -136,8 +145,55 @@ def cmd_serve(args: argparse.Namespace) -> int:
     )
     server.write_session(server.SESSION_FILE, url, token)
     mode = "EXECUTE enabled (approvals may change GitHub)" if args.execute else "dry-run only"
-    print(f"Radar API on {url} ({mode}). Token in {server.SESSION_FILE}")
+    print(f"Radar on {url} ({mode}). Token in {server.SESSION_FILE}")
+    if args.no_browser:
+        print("Open the dashboard with: python -m radar open")
+    else:
+        # The one-time sign-in link goes straight to the browser, never to the terminal.
+        link = server.login_url(args.port, app.state.sessions.issue_code())
+        threading.Timer(1.0, webbrowser.open, [link]).start()
+        print("Opening the dashboard in your browser. If it does not open: python -m radar open")
     server.serve(app, server.LOOPBACK, args.port)
+    return 0
+
+
+_LOOPBACK_URL = re.compile(r"^http://127\.0\.0\.1:\d{1,5}$")
+_NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def _post_json(url: str, headers: dict[str, str]) -> dict:
+    req = urllib.request.Request(url, data=b"{}", method="POST",
+                                 headers={**headers, "Content-Type": "application/json"})
+    with _NO_PROXY.open(req, timeout=10) as resp:  # noqa: S310 (loopback only, checked)
+        return json.loads(resp.read())
+
+
+def login_link(session_file: Path = SESSION_FILE, post: Callable[[str, dict], dict] = _post_json) -> str:
+    """Ask the running server for a one-time sign-in link, using the run token."""
+    try:
+        session = json.loads(session_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise RuntimeError("no running server found; start one with: python -m radar serve") from None
+    url, token = session.get("url", ""), session.get("token", "")
+    if not _LOOPBACK_URL.match(url) or not token:
+        raise RuntimeError(f"{session_file} is not a Radar session file")
+    try:
+        link = post(f"{url}/api/login-code", {"X-Radar-Token": token})["url"]
+    except (OSError, ValueError, KeyError, TypeError):
+        raise RuntimeError(f"the server at {url} did not answer; is `python -m radar serve` running?") from None
+    if not link.startswith(f"{url}/login?code="):
+        raise RuntimeError("unexpected answer from the server")
+    return link
+
+
+def cmd_open(args: argparse.Namespace) -> int:
+    try:
+        link = login_link()
+    except RuntimeError as e:
+        print(f"open failed: {e}", file=sys.stderr)
+        return 2
+    webbrowser.open(link)
+    print("Opened the dashboard in your browser (one-time sign-in link).")
     return 0
 
 
@@ -164,7 +220,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--org", required=True, help="GitHub organization login")
     p.add_argument("--roster", required=True, help="CSV of new hires (see examples/roster.example.csv)")
     p.set_defaults(func=cmd_scan)
-    p = sub.add_parser("serve", help="local API for the dashboard, on 127.0.0.1 only")
+    p = sub.add_parser("serve", help="live dashboard and API, on 127.0.0.1 only")
     p.add_argument("--scenario", default="demo", choices=sorted(SCENARIOS))
     p.add_argument("--org", help="serve a real GitHub org instead of a scenario")
     p.add_argument("--roster", help="roster CSV (required with --org)")
@@ -173,7 +229,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                    help="dashboard origin allowed to call the API (repeatable; never '*')")
     p.add_argument("--execute", action="store_true",
                    help="let approvals change GitHub (default: dry run). Uses GITHUB_WRITE_TOKEN")
+    p.add_argument("--no-browser", action="store_true", help="do not open the dashboard in a browser")
     p.set_defaults(func=cmd_serve)
+    p = sub.add_parser("open", help="open the running server's dashboard in your browser")
+    p.set_defaults(func=cmd_open)
     args = parser.parse_args(argv)
     if args.command == "serve" and args.org and not args.roster:
         parser.error("--org needs --roster")

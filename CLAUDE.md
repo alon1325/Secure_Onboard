@@ -29,15 +29,22 @@ explains every score, and proposes fixes that a human must approve.
 - radar/credentials.py  `Secret` (unprintable) from environment/.env; the only token reader
 - radar/actions.py approved Action -> concrete, re-validated steps; dry run by default
 - radar/audit.py   append-only JSONL audit of approvals (.radar/audit.log)
-- radar/server.py  FastAPI JSON API (read scores, approve fixes); `server` extra only
+- radar/server.py  FastAPI: live dashboard page + JSON API (read scores, approve fixes),
+                   browser sign-in by one-time code -> HttpOnly cookie; `server` extra only
+- radar/export.py  static page for GitHub Pages (synthetic only); `render_page` is the shared layout
+- radar/live.py    the live page (same layout + approve/re-scan) and its static files
+                   live.css / live.js; served only on 127.0.0.1, never exported
 - tests/           pytest, mirrors the package layout; GitHub is faked, never called
 
 ## Running
 - `python -m radar score-demo` / `evaluate`: offline, synthetic.
 - `python -m radar scan --org ORG --roster roster.csv`: needs GITHUB_TOKEN (read-only).
 - `python -m radar serve [--scenario demo | --org ORG --roster FILE] [--allow-origin URL]`:
-  API on 127.0.0.1:8765; token in .radar/session.json. `--execute` (real org only)
-  lets approvals change GitHub using a separate GITHUB_WRITE_TOKEN.
+  dashboard and API on 127.0.0.1:8765, opened in the browser (`--no-browser` to skip);
+  token in .radar/session.json. `--execute` (real org only) lets approvals change
+  GitHub using a separate GITHUB_WRITE_TOKEN.
+- `python -m radar open`: sign a browser in to the running server again.
+- Live page JS: no inline script, no innerHTML; server text only via textContent.
 
 ## Adding a check (signal)
 1. New module `radar/signals/<area>/<name>.py` with `NAME = "<name>"` and `detect(...)`.
