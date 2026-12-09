@@ -8,13 +8,16 @@ from datetime import datetime, timezone
 from typing import Sequence
 
 from radar.engine import analyze
-from radar.scenarios.demo_org import DemoOrg, build_demo_org
+from radar.scenarios import SCENARIOS
+from radar.scenarios.base import Scenario
+from radar.scenarios.demo_org import build_demo_org
+from radar.scenarios.evaluate import evaluate, render_report
 from radar.scoring import ScoreCard, points
 
 _LEVEL_ORDER = {"urgent": 0, "review": 1, "ok": 2}
 
 
-def render_score_table(org: DemoOrg, cards: Sequence[ScoreCard], now: datetime) -> str:
+def render_score_table(org: Scenario,cards: Sequence[ScoreCard], now: datetime) -> str:
     by_id = {c.identity_id: c for c in cards}
     people = sorted(
         (p.identity for p in org.people),
@@ -62,11 +65,25 @@ def cmd_score_demo(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evaluate(args: argparse.Namespace) -> int:
+    now = datetime.now(timezone.utc)
+    names = args.scenario or list(SCENARIOS)
+    report = evaluate([SCENARIOS[n](now) for n in names], now)
+    print(render_report(report))
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m radar")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("score-demo", help="score the synthetic demo org and print a table")
     p.set_defaults(func=cmd_score_demo)
+    p = sub.add_parser("evaluate", help="compare engine levels with scenario labels")
+    p.add_argument(
+        "--scenario", action="append", choices=sorted(SCENARIOS),
+        help="scenario to evaluate (repeatable; default: all)",
+    )
+    p.set_defaults(func=cmd_evaluate)
     args = parser.parse_args(argv)
     return args.func(args)
 
