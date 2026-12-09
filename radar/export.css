@@ -1,0 +1,130 @@
+/* Onboarding Radar static dashboard. Served as a file so the CSP can forbid inline styles. */
+
+:root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --text: #191919;
+  --text-2: #666666;
+  --border: rgba(11, 11, 11, 0.10);
+  --grid: #e7e7e7;
+  --link: #1b64be;
+  --banner: #fff6e0;
+  --good: #0aac23;
+  --warning: #fbb315;
+  --serious: #f18a59;
+  --critical: #dc3c3d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface: #191919;
+    --text: #efefef;
+    --text-2: #9c9c9c;
+    --border: rgba(255, 255, 255, 0.10);
+    --grid: #303030;
+    --link: #6aabf1;
+    --banner: #2a2310;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; }
+
+h1 { font-size: 26px; margin: 0 0 4px; }
+h2 { font-size: 18px; margin: 36px 0 12px; }
+h3 { font-size: 16px; margin: 0; }
+h4 { font-size: 14px; margin: 0 0 6px; }
+
+a { color: var(--link); }
+code { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+
+.muted { color: var(--text-2); }
+.small { font-size: 13px; }
+
+.page-head p { margin: 0; }
+
+.banner, .note {
+  margin: 20px 0 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+.banner { background: var(--banner); }
+.note { background: var(--surface); color: var(--text-2); }
+
+/* Stat tiles */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-top: 24px;
+}
+.tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+.tile-label { color: var(--text-2); font-size: 13px; }
+.tile-value { font-size: 30px; font-weight: 600; margin-top: 2px; }
+
+/* Status: icon + label, never color alone. Label text stays in the text ink. */
+.badge { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-weight: 600; }
+.badge-icon { display: inline-block; width: 1em; text-align: center; margin-right: 4px; }
+.badge .badge-icon { margin-right: 0; }
+.badge-urgent .badge-icon, .icon-urgent { color: var(--critical); }
+.badge-review .badge-icon, .icon-review { color: var(--warning); }
+.badge-ok .badge-icon, .icon-ok { color: var(--good); }
+
+/* Table */
+.table-wrap {
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--grid); }
+th { font-size: 13px; font-weight: 600; color: var(--text-2); }
+tbody tr:last-child td { border-bottom: none; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Per-person findings */
+.person {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+.person:target { outline: 2px solid var(--link); }
+.person-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.person-head .badge { margin-left: auto; }
+
+.findings { list-style: none; margin: 12px 0 0; padding: 0; }
+.finding { padding: 10px 0; border-top: 1px solid var(--grid); }
+.finding-head { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
+.signal { font-weight: 600; }
+.sev { padding-left: 10px; border-left: 3px solid; }
+.sev-high { border-color: var(--critical); }
+.sev-medium { border-color: var(--serious); }
+.sev-low { border-color: var(--text-2); }
+.reason { margin: 4px 0; }
+.evidence { font-size: 13px; color: var(--text-2); }
+
+.fixes { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--grid); }
+.fixes ol { margin: 0; padding-left: 20px; }
+.fixes p { margin: 6px 0 0; }
+
+.about ul { margin: 0; padding-left: 20px; color: var(--text-2); }
