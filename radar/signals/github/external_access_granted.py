@@ -23,8 +23,9 @@ def detect(
     for e in own_events(identity, events, GitHubEvent.COLLABORATOR_ADDED):
         if not e.details.get("external"):
             continue
-        invitee = e.details.get("invitee", "an outside account")
-        permission = e.details.get("permission", "access")
+        invitee = e.details.get("invitee") or "an outside account"
+        permission = e.details.get("permission")
+        access = f"{permission} access" if permission else "access"
         repo = short_name(e.resource)
         findings.append(
             make_finding(
@@ -35,7 +36,7 @@ def detect(
                 evidence_url=e.url,
                 reason=(
                     f"{identity.name} gave {invitee}, an account outside the company, "
-                    f"{permission} access to {repo}. "
+                    f"{access} to {repo}. "
                     "Outside accounts are not covered by company offboarding."
                 ),
                 action=event_action(

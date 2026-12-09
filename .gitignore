@@ -7,5 +7,10 @@ venv/
 build/
 dist/
 .env
+.env.*
 site/
 audit*.log
+# Local state and real personal data: never in git
+.radar/
+roster*.csv
+!examples/roster.example.csv

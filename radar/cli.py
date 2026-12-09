@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import sys
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Sequence
 
 from radar.engine import analyze
@@ -73,6 +74,22 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_scan(args: argparse.Namespace) -> int:
+    from radar.credentials import MissingSecret
+    from radar.roster import RosterError
+    from radar.scan import render_scan, scan_github
+    from radar.sources.github.client import GitHubError
+
+    now = datetime.now(timezone.utc)
+    try:
+        result = scan_github(args.org, Path(args.roster), now)
+    except (MissingSecret, RosterError, GitHubError, ValueError, OSError) as e:
+        print(f"scan failed: {e}", file=sys.stderr)
+        return 2
+    print(render_scan(result, now))
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m radar")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -84,6 +101,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="scenario to evaluate (repeatable; default: all)",
     )
     p.set_defaults(func=cmd_evaluate)
+    p = sub.add_parser("scan", help="score new hires in a real GitHub org (token: GITHUB_TOKEN)")
+    p.add_argument("--org", required=True, help="GitHub organization login")
+    p.add_argument("--roster", required=True, help="CSV of new hires (see examples/roster.example.csv)")
+    p.set_defaults(func=cmd_scan)
     args = parser.parse_args(argv)
     return args.func(args)
 
