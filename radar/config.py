@@ -46,9 +46,11 @@ EARLY_ADMIN_DAYS = 7
 UNUSED_ADMIN_DAYS = 14
 
 # access_above_peers: admin repo count >= MULTIPLIER x team baseline, where the
-# baseline is the median of the *other* team members, floored at MEDIAN_FLOOR.
+# baseline is the median of the *other* team members, floored at MEDIAN_FLOOR,
+# and the count is at least MIN_ADMIN_REPOS (2 admin repos alone is ordinary).
 PEER_ADMIN_MULTIPLIER = 2
 PEER_MEDIAN_FLOOR = 1
+PEER_MIN_ADMIN_REPOS = 3
 
 # --- Wording --------------------------------------------------------------------
 # Reasons list at most this many repositories by name, then "and N more".

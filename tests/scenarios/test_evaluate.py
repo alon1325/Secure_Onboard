@@ -41,6 +41,11 @@ def test_demo_scenario_is_perfect():
     assert report.mismatches == []
 
 
+def test_all_scenarios_match_their_labels():
+    report = evaluate([build(NOW) for build in SCENARIOS.values()], NOW)
+    assert [r.name for r in report.mismatches] == []
+
+
 def test_every_registered_scenario_builds():
     for name, build in SCENARIOS.items():
         scenario = build(NOW)

@@ -1,6 +1,7 @@
 """access_above_peers: admin on PEER_ADMIN_MULTIPLIER x more repos than the team baseline.
 
 Baseline = median admin repo count of the *other* team members (see peers.py).
+Never fires below PEER_MIN_ADMIN_REPOS, however small the baseline.
 Current state, so dated `now`; `since` is the grant that crossed the line.
 One finding per identity.
 """
@@ -28,7 +29,7 @@ def detect(
 ) -> list[Finding]:
     count = admin_repo_count(identity)
     baseline = peer_baseline(peers)
-    threshold = config.PEER_ADMIN_MULTIPLIER * baseline
+    threshold = max(config.PEER_ADMIN_MULTIPLIER * baseline, config.PEER_MIN_ADMIN_REPOS)
     if count < threshold:
         return []
     by_date = sorted(identity.admin_grants(), key=lambda g: (g.granted_at, g.repo))

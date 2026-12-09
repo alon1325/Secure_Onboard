@@ -18,10 +18,17 @@ def test_fires_at_six_repos_when_peers_have_one():
 
 
 def test_since_is_the_grant_that_crossed_the_line():
+    peers = [admin_on(2, "p1")]
+    me = identity("u1", admin_repos={"acme/a": 20, "acme/b": 12, "acme/c": 9, "acme/d": 5, "acme/e": 1})
+    [f] = access_above_peers.detect(me, [], peers, now=NOW)
+    assert f.since == days_ago(5)  # fourth grant reached 2 x 2
+
+
+def test_since_respects_the_minimum():
     peers = [admin_on(1, "p1")]
     me = identity("u1", admin_repos={"acme/a": 20, "acme/b": 12, "acme/c": 5})
     [f] = access_above_peers.detect(me, [], peers, now=NOW)
-    assert f.since == days_ago(12)  # second grant reached 2 x 1
+    assert f.since == days_ago(5)  # 2 x 1 = 2, but the minimum is 3
 
 
 def test_fires_at_exactly_twice_the_median():
@@ -37,3 +44,14 @@ def test_silent_just_under_twice_the_median():
 def test_single_admin_in_team_without_admins_is_not_flagged():
     peers = [admin_on(0, "p1"), admin_on(0, "p2")]
     assert access_above_peers.detect(admin_on(1, "u1"), [], peers, now=NOW) == []
+
+
+def test_two_admin_repos_is_below_the_minimum():
+    # 2 >= 2 x floor(1), but 2 admin repos alone is ordinary
+    peers = [admin_on(0, "p1"), admin_on(0, "p2")]
+    assert access_above_peers.detect(admin_on(2, "u1"), [], peers, now=NOW) == []
+
+
+def test_three_admin_repos_vs_none_is_flagged():
+    peers = [admin_on(0, "p1"), admin_on(0, "p2")]
+    assert len(access_above_peers.detect(admin_on(3, "u1"), [], peers, now=NOW)) == 1
