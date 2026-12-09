@@ -62,9 +62,10 @@ def render_score_table(org: Scenario,cards: Sequence[ScoreCard], now: datetime) 
 def cmd_score_demo(args: argparse.Namespace) -> int:
     now = datetime.now(timezone.utc)
     if getattr(args, "export", None):
-        # The export is public: it only ever builds from a synthetic scenario.
-        paths = export_site(Path(args.export), now, scenario="demo")
-        print(f"Wrote {len(paths)} files to {Path(args.export)} (synthetic demo data)")
+        # The export is public: it only ever builds from synthetic scenarios.
+        paths = export_site(Path(args.export), now)
+        pages = ", ".join(p.name for p in paths if p.suffix == ".html")
+        print(f"Wrote {pages} and style.css to {Path(args.export)} (synthetic scenarios)")
         return 0
     org = build_demo_org(now)
     cards = analyze(org.identities, org.events, now=now)
@@ -83,10 +84,12 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m radar")
     sub = parser.add_subparsers(dest="command", required=True)
-    p = sub.add_parser("demo", help="score the synthetic demo org (or export it as a static site)")
+    p = sub.add_parser(
+        "demo", help="score the synthetic demo org (or export every scenario as a static site)"
+    )
     p.add_argument(
         "--export", metavar="DIR",
-        help="write a static, read-only dashboard of the synthetic demo to DIR",
+        help="write a static, read-only dashboard of every synthetic scenario to DIR",
     )
     p.set_defaults(func=cmd_score_demo)
     p = sub.add_parser("score-demo", help="same as 'demo' without --export")

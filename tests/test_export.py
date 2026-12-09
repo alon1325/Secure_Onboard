@@ -88,15 +88,34 @@ def test_anchor_falls_back_for_odd_logins():
 
 def test_export_writes_site(tmp_path):
     paths = export_site(tmp_path / "site", NOW)
-    assert sorted(p.name for p in paths) == ["index.html", "style.css"]
+    assert sorted(p.name for p in paths) == ["edge.html", "index.html", "style.css"]
     html = (tmp_path / "site" / "index.html").read_text(encoding="utf-8")
     assert "Dana Levi" in html
     assert ".badge" in (tmp_path / "site" / "style.css").read_text(encoding="utf-8")
 
 
-def test_export_refuses_anything_but_a_synthetic_scenario(tmp_path):
+def test_every_page_links_to_every_scenario(tmp_path):
+    export_site(tmp_path, NOW)
+    pages = {p.name: p.read_text(encoding="utf-8") for p in tmp_path.glob("*.html")}
+    for name, html in pages.items():
+        for other in pages:
+            assert f'href="{other}"' in html
+        current = re.findall(r'<a href="([^"]+)" class="current" aria-current="page">', html)
+        assert current == [name]
+    assert "Edge cases" in pages["edge.html"] and "Dana Levi" not in pages["edge.html"]
+
+
+def test_export_of_one_scenario_has_no_switcher(tmp_path):
+    export_site(tmp_path, NOW, scenarios=["edge"])
+    html = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert "Edge cases" in html and 'class="switcher"' not in html
+
+
+@pytest.mark.parametrize("bad", [["github"], ["demo", "../evil"], []])
+def test_export_refuses_anything_but_synthetic_scenarios(tmp_path, bad):
     with pytest.raises(ValueError):
-        export_site(tmp_path, NOW, scenario="github")
+        export_site(tmp_path, NOW, scenarios=bad)
+    assert not list(tmp_path.iterdir())  # nothing written
 
 
 def test_cli_demo_export_has_no_credentials(tmp_path, capsys):

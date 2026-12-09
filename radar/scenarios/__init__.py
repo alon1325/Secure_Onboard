@@ -13,3 +13,9 @@ SCENARIOS: dict[str, Callable[[datetime], Scenario]] = {
     "demo": build_demo_org,
     "edge": build_edge_cases,
 }
+
+# How each scenario is introduced in the dashboard's scenario switcher.
+SCENARIO_TITLES: dict[str, tuple[str, str]] = {
+    "demo": ("Demo org", "12 new hires in 3 teams, with 3 risky storylines"),
+    "edge": ("Edge cases", "Small teams that pin down tuning decisions"),
+}

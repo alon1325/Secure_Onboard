@@ -1,8 +1,9 @@
 """Static, read-only dashboard for GitHub Pages.
 
 The page is public, so it is built only from the labeled synthetic orgs in
-`radar/scenarios/`: `export_site` takes a scenario *name* and builds the data
-itself, so there is no way to hand it data from a live source.
+`radar/scenarios/`: `export_site` takes scenario *names* and builds the data
+itself, so there is no way to hand it data from a live source. Each scenario
+gets its own page, and a switcher at the top links the pages together.
 
 The HTML has no JavaScript and no inline styles, every value from the data is
 escaped, and a strict Content-Security-Policy is set in a <meta> tag (GitHub
@@ -12,6 +13,7 @@ Pages cannot send headers). `render_dashboard` is pure: `now` is passed in.
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from datetime import datetime
 from html import escape
 from importlib import resources
@@ -21,7 +23,7 @@ from typing import Sequence
 from radar import config
 from radar.engine import analyze
 from radar.models import Finding, Level
-from radar.scenarios import SCENARIOS
+from radar.scenarios import SCENARIO_TITLES, SCENARIOS
 from radar.scenarios.base import Scenario
 from radar.scoring import ScoreCard, points
 from radar.signals._common import fmt_date
@@ -33,6 +35,8 @@ CSP = (
 
 # GitHub login rules; anything else gets a positional anchor instead.
 _LOGIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
+# Scenario names become file names.
+_SCENARIO_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 
 _LEVEL_ORDER = {Level.URGENT: 0, Level.REVIEW: 1, Level.OK: 2}
 _LEVEL_LABEL = {Level.URGENT: "Urgent", Level.REVIEW: "Review", Level.OK: "OK"}
@@ -42,8 +46,40 @@ _ACRONYMS = {"ci", "aws"}
 _ARROW = "→"
 
 
+@dataclass(frozen=True)
+class NavItem:
+    """One entry in the scenario switcher."""
+
+    href: str
+    title: str
+    summary: str
+    current: bool = False
+
+
 def _e(value: object) -> str:
     return escape(str(value), quote=True)
+
+
+def scenario_title(name: str) -> tuple[str, str]:
+    return SCENARIO_TITLES.get(name, (name.replace("-", " ").capitalize(), ""))
+
+
+def _nav(items: Sequence[NavItem]) -> str:
+    if len(items) < 2:
+        return ""
+    links = []
+    for item in items:
+        current = ' class="current" aria-current="page"' if item.current else ""
+        summary = f'<span class="nav-summary">{_e(item.summary)}</span>' if item.summary else ""
+        links.append(
+            f'<li><a href="{_e(item.href)}"{current}>'
+            f'<span class="nav-title">{_e(item.title)}</span>{summary}</a></li>'
+        )
+    return (
+        '<nav class="switcher" aria-label="Scenarios"><ul>'
+        + "".join(links)
+        + "</ul></nav>"
+    )
 
 
 def signal_label(signal: str) -> str:
@@ -157,7 +193,10 @@ def render_dashboard(
     *,
     synthetic: bool = True,
     link_evidence: bool = False,
+    nav: Sequence[NavItem] = (),
 ) -> str:
+    title, summary = scenario_title(org.name)
+    subtitle = f"{title} · {summary}" if summary else title
     by_id = {c.identity_id: c for c in cards}
     people = sorted(
         (p.identity for p in org.people),
@@ -203,7 +242,7 @@ def render_dashboard(
 <meta http-equiv="Content-Security-Policy" content="{CSP}">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Onboarding Radar</title>
+<title>Onboarding Radar · {_e(title)}</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -211,7 +250,9 @@ def render_dashboard(
 <header class="page-head">
 <h1>Onboarding Radar</h1>
 <p class="muted">Risky access and activity in the first 30 days of new hires · generated {fmt_date(now)}</p>
+<p class="scenario">{_e(subtitle)}</p>
 </header>
+{_nav(nav)}
 {banner}
 <p class="note">A score is a prompt to look, not a verdict. This page is read-only:
 fixes are proposals that a person approves in the running app.</p>
@@ -247,17 +288,39 @@ def stylesheet() -> str:
     return resources.files("radar").joinpath("export.css").read_text(encoding="utf-8")
 
 
-def export_site(out_dir: Path, now: datetime, scenario: str = "demo") -> list[Path]:
-    """Write index.html and style.css for a synthetic scenario; returns the paths."""
-    if scenario not in SCENARIOS:
-        raise ValueError(f"unknown scenario {scenario!r}; export only takes synthetic scenarios")
-    org = SCENARIOS[scenario](now)
-    cards = analyze(org.identities, org.events, now=now)
+def page_name(scenario: str, first: bool) -> str:
+    """The first scenario is index.html; the others are <name>.html."""
+    return "index.html" if first else f"{scenario}.html"
+
+
+def export_site(
+    out_dir: Path, now: datetime, scenarios: Sequence[str] | None = None
+) -> list[Path]:
+    """Write one page per synthetic scenario plus style.css; returns the paths.
+
+    Every page links to the others, so a reader can switch between scenarios.
+    Default: every scenario in the registry, the demo org first.
+    """
+    names = list(scenarios) if scenarios is not None else list(SCENARIOS)
+    if not names:
+        raise ValueError("no scenarios to export")
+    for name in names:
+        if name not in SCENARIOS or not _SCENARIO_NAME.match(name):
+            raise ValueError(f"unknown scenario {name!r}; export only takes synthetic scenarios")
+    pages = {name: page_name(name, n == 0) for n, name in enumerate(names)}
+
+    files: dict[Path, str] = {}
+    for name in names:
+        org = SCENARIOS[name](now)
+        cards = analyze(org.identities, org.events, now=now)
+        nav = [
+            NavItem(pages[other], *scenario_title(other), current=other == name)
+            for other in names
+        ]
+        files[out_dir / pages[name]] = render_dashboard(org, cards, now, synthetic=True, nav=nav)
+    files[out_dir / "style.css"] = stylesheet()
+
     out_dir.mkdir(parents=True, exist_ok=True)
-    files = {
-        out_dir / "index.html": render_dashboard(org, cards, now, synthetic=True),
-        out_dir / "style.css": stylesheet(),
-    }
     for path, text in files.items():
         path.write_text(text, encoding="utf-8", newline="\n")
     return list(files)
