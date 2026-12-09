@@ -90,6 +90,50 @@ def cmd_scan(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_serve(args: argparse.Namespace) -> int:
+    try:
+        from radar import server
+    except ImportError:
+        print("serve needs the server extra: pip install -e .[server]", file=sys.stderr)
+        return 2
+    from radar.actions import GitHubExecutor
+    from radar.audit import AuditLog
+    from radar.credentials import get_secret
+    from radar.engine import analyze as run
+    from radar.sources.github.client import GitHubClient
+
+    if args.execute and not args.org:
+        print("--execute needs a real org (--org/--roster); scenarios are dry-run only", file=sys.stderr)
+        return 2
+
+    if args.org:
+        from radar.scan import scan_github
+
+        def provider() -> "server.Snapshot":
+            now = datetime.now(timezone.utc)
+            r = scan_github(args.org, Path(args.roster), now)
+            return server.Snapshot(f"github: {args.org}", now, r.identities, r.events, r.cards, r.warnings)
+    else:
+        def provider() -> "server.Snapshot":
+            now = datetime.now(timezone.utc)
+            sc = SCENARIOS[args.scenario](now)
+            cards = run(sc.identities, sc.events, now=now)
+            return server.Snapshot(f"scenario: {args.scenario}", now, tuple(sc.identities), sc.events, tuple(cards))
+
+    executor = GitHubExecutor(lambda: GitHubClient(get_secret("GITHUB_WRITE_TOKEN")))
+    token = server.new_token()
+    url = f"http://{server.LOOPBACK}:{args.port}"
+    app = server.create_app(
+        provider, token=token, executor=executor, audit=AuditLog(), port=args.port,
+        allowed_origins=args.allow_origin or [], execute_enabled=args.execute,
+    )
+    server.write_session(server.SESSION_FILE, url, token)
+    mode = "EXECUTE enabled (approvals may change GitHub)" if args.execute else "dry-run only"
+    print(f"Radar API on {url} ({mode}). Token in {server.SESSION_FILE}")
+    server.serve(app, server.LOOPBACK, args.port)
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m radar")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -105,7 +149,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--org", required=True, help="GitHub organization login")
     p.add_argument("--roster", required=True, help="CSV of new hires (see examples/roster.example.csv)")
     p.set_defaults(func=cmd_scan)
+    p = sub.add_parser("serve", help="local API for the dashboard, on 127.0.0.1 only")
+    p.add_argument("--scenario", default="demo", choices=sorted(SCENARIOS))
+    p.add_argument("--org", help="serve a real GitHub org instead of a scenario")
+    p.add_argument("--roster", help="roster CSV (required with --org)")
+    p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--allow-origin", action="append", metavar="URL",
+                   help="dashboard origin allowed to call the API (repeatable; never '*')")
+    p.add_argument("--execute", action="store_true",
+                   help="let approvals change GitHub (default: dry run). Uses GITHUB_WRITE_TOKEN")
+    p.set_defaults(func=cmd_serve)
     args = parser.parse_args(argv)
+    if args.command == "serve" and args.org and not args.roster:
+        parser.error("--org needs --roster")
     return args.func(args)
 
 
