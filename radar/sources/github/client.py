@@ -10,6 +10,9 @@ Safety
   goes into a URL path.
 - Pagination follows `Link: rel="next"` only if it stays on the API host, so a
   hostile or broken header cannot send the token elsewhere.
+- HTTP redirects are followed only to https on the same host: urllib copies
+  every header, Authorization included, to the redirect target. Any redirect
+  that is not followed is an error, never a success.
 """
 
 from __future__ import annotations
@@ -41,22 +44,41 @@ class HttpResponse:
 Transport = Callable[[str, str, Mapping[str, str], "bytes | None"], HttpResponse]
 
 
-def urllib_transport(
-    method: str, url: str, headers: Mapping[str, str], body: bytes | None
-) -> HttpResponse:
-    req = urllib.request.Request(url, data=body, method=method, headers=dict(headers))
-    try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT_SECONDS) as resp:  # noqa: S310 (https only, checked)
-            return HttpResponse(resp.status, {k.lower(): v for k, v in resp.headers.items()}, resp.read())
-    except urllib.error.HTTPError as e:
-        return HttpResponse(e.code, {k.lower(): v for k, v in (e.headers or {}).items()}, e.read() or b"")
-
-
 class GitHubError(Exception):
     def __init__(self, status: int, path: str, message: str) -> None:
         super().__init__(f"GitHub {status} on {path}: {message}")
         self.status = status
         self.path = path
+
+
+class SameHostRedirects(urllib.request.HTTPRedirectHandler):
+    """Follow a redirect only if it stays on https and on the same host.
+
+    urllib's default handler copies all request headers to the new URL, so a
+    redirect to another host would carry the token there.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[override]
+        target = urllib.parse.urljoin(req.full_url, newurl)
+        old = urllib.parse.urlsplit(req.full_url)
+        new = urllib.parse.urlsplit(target)
+        if new.scheme != "https" or new.netloc != old.netloc:
+            raise GitHubError(code, "redirect", "redirect off the API host; refusing")
+        return super().redirect_request(req, fp, code, msg, headers, target)
+
+
+_OPENER = urllib.request.build_opener(SameHostRedirects)
+
+
+def urllib_transport(
+    method: str, url: str, headers: Mapping[str, str], body: bytes | None
+) -> HttpResponse:
+    req = urllib.request.Request(url, data=body, method=method, headers=dict(headers))
+    try:
+        with _OPENER.open(req, timeout=TIMEOUT_SECONDS) as resp:  # noqa: S310 (https only, checked)
+            return HttpResponse(resp.status, {k.lower(): v for k, v in resp.headers.items()}, resp.read())
+    except urllib.error.HTTPError as e:
+        return HttpResponse(e.code, {k.lower(): v for k, v in (e.headers or {}).items()}, e.read() or b"")
 
 
 class NotAvailable(GitHubError):
@@ -115,8 +137,12 @@ class GitHubClient:
             headers["Content-Type"] = "application/json"
         self.requests += 1
         resp = self._transport(method, url, headers, body)
-        if resp.status < 400:
+        if resp.status < 300:
             return resp
+        if resp.status < 400:
+            # A redirect that was not followed (e.g. 307 on a PUT/DELETE): the
+            # request did not happen, so it must not look like a success.
+            raise GitHubError(resp.status, path, "unexpected redirect; request not completed")
         message = _error_message(resp.body)
         if resp.status in (403, 429) and resp.headers.get("x-ratelimit-remaining") == "0":
             raise RateLimited(path, resp.headers.get("x-ratelimit-reset"))
