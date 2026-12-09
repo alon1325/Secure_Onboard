@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Iterable, Sequence
 
 from radar.models import Event, EventKind, Finding, Identity
-from radar.signals._common import make_finding, own_events
+from radar.signals._common import make_finding, own_events, short_repo
 
 NAME = "external_access_granted"
 
@@ -32,10 +32,11 @@ def detect(
                 source=e.source,
                 evidence_url=e.url,
                 reason=(
-                    f"{identity.name} gave {invitee}, who is not in the company, "
-                    f"{permission} access to {e.repo}."
+                    f"{identity.name} gave {invitee}, an account outside the company, "
+                    f"{permission} access to {short_repo(e.repo)}. "
+                    "Outside accounts are not covered by company offboarding."
                 ),
-                fix=f"Remove {invitee} from {e.repo} unless the access is approved.",
+                fix=f"Remove {invitee} from {short_repo(e.repo)} unless the access is approved.",
             )
         )
     return findings

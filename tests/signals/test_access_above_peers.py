@@ -1,6 +1,6 @@
 from radar.models import Identity, Severity
 from radar.signals import access_above_peers
-from tests.helpers import NOW, identity
+from tests.helpers import NOW, days_ago, identity
 
 
 def admin_on(n: int, id: str) -> Identity:
@@ -13,7 +13,15 @@ def test_fires_at_six_repos_when_peers_have_one():
     assert f.signal == "access_above_peers"
     assert f.severity is Severity.MEDIUM
     assert f.date == NOW
+    assert f.since is not None
     assert "6 repositories" in f.reason
+
+
+def test_since_is_the_grant_that_crossed_the_line():
+    peers = [admin_on(1, "p1")]
+    me = identity("u1", admin_repos={"acme/a": 20, "acme/b": 12, "acme/c": 5})
+    [f] = access_above_peers.detect(me, [], peers, now=NOW)
+    assert f.since == days_ago(12)  # second grant reached 2 x 1
 
 
 def test_fires_at_exactly_twice_the_median():

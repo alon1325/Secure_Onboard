@@ -1,7 +1,8 @@
 """early_admin: admin rights granted within the first EARLY_ADMIN_DAYS after joining.
 
 One finding per identity, listing every early admin repo, so six early grants
-count once rather than six times. Dated at the most recent early grant.
+count once rather than six times. Dated at the most recent early grant;
+`since` is the first one.
 """
 
 from __future__ import annotations
@@ -11,7 +12,7 @@ from typing import Iterable, Sequence
 
 from radar import config
 from radar.models import Event, Finding, Identity
-from radar.signals._common import grant_url, make_finding
+from radar.signals._common import grant_url, make_finding, repo_list
 
 NAME = "early_admin"
 
@@ -26,23 +27,24 @@ def detect(
     cutoff = identity.joined_at + timedelta(days=config.EARLY_ADMIN_DAYS)
     early = sorted(
         (g for g in identity.admin_grants() if g.granted_at < cutoff),
-        key=lambda g: g.granted_at,
+        key=lambda g: (g.granted_at, g.repo),
     )
     if not early:
         return []
     latest = early[-1]
-    repos = ", ".join(g.repo for g in early)
+    repos = [g.repo for g in early]
     return [
         make_finding(
             NAME,
             identity,
             date=latest.granted_at,
+            since=early[0].granted_at,
             source=identity.source,
             evidence_url=grant_url(latest),
             reason=(
-                f"{identity.name} got admin rights on {repos} within their first "
-                f"{config.EARLY_ADMIN_DAYS} days, before they could need them."
+                f"{identity.name} got admin rights on {repo_list(repos)} in their first "
+                f"{config.EARLY_ADMIN_DAYS} days. New hires rarely need admin that early."
             ),
-            fix=f"Downgrade {identity.name} to write access on {repos} until admin is justified.",
+            fix=f"Downgrade to write access on {repo_list(repos)} until admin is justified.",
         )
     ]

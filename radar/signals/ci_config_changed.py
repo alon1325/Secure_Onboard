@@ -7,7 +7,7 @@ from typing import Iterable, Sequence
 
 from radar import config
 from radar.models import Event, EventKind, Finding, Identity
-from radar.signals._common import make_finding, own_events
+from radar.signals._common import make_finding, own_events, short_repo
 
 NAME = "ci_config_changed"
 
@@ -44,10 +44,10 @@ def detect(
                 source=e.source,
                 evidence_url=e.url,
                 reason=(
-                    f"{identity.name} changed the build pipeline in {e.repo} "
+                    f"{identity.name} changed the build pipeline of {short_repo(e.repo)} "
                     f"({', '.join(ci_files)}). Pipelines run with deploy credentials."
                 ),
-                fix=f"Have a pipeline owner review the change to {', '.join(ci_files)}.",
+                fix=f"Ask a pipeline owner to review the change to {', '.join(ci_files)}.",
             )
         )
     return findings

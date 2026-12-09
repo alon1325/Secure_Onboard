@@ -6,12 +6,16 @@ from datetime import datetime
 from typing import Iterable, Sequence
 
 from radar.models import Event, EventKind, Finding, Identity
-from radar.signals._common import make_finding, own_events
+from radar.signals._common import make_finding, own_events, short_repo
 
 NAME = "secret_pushed"
 
 # Alerts closed with these resolutions were not real leaks.
 _DISMISSED = {"false_positive", "used_in_tests"}
+
+
+def article(noun: str) -> str:
+    return f"an {noun}" if noun[:1].lower() in "aeiou" else f"a {noun}"
 
 
 def detect(
@@ -25,7 +29,7 @@ def detect(
     for e in own_events(identity, events, EventKind.SECRET_SCANNING_ALERT):
         if e.details.get("resolution") in _DISMISSED:
             continue
-        secret_type = e.details.get("secret_type", "a secret")
+        secret_type = e.details.get("secret_type") or "secret"
         findings.append(
             make_finding(
                 NAME,
@@ -34,10 +38,13 @@ def detect(
                 source=e.source,
                 evidence_url=e.url,
                 reason=(
-                    f"{identity.name} pushed {secret_type} into {e.repo}. "
-                    "Anyone who can read the repository history can use it."
+                    f"{identity.name} pushed {article(secret_type)} to {short_repo(e.repo)}. "
+                    "Anyone who can read the repository's history can use it."
                 ),
-                fix=f"Revoke and rotate the leaked {secret_type}, then purge it from {e.repo} history.",
+                fix=(
+                    f"Revoke and replace the {secret_type}, then remove it from "
+                    f"{short_repo(e.repo)}'s history."
+                ),
             )
         )
     return findings

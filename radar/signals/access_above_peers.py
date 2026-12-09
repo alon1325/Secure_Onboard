@@ -1,11 +1,13 @@
 """access_above_peers: admin on PEER_ADMIN_MULTIPLIER x more repos than the team baseline.
 
 Baseline = median admin repo count of the *other* team members (see peers.py).
-Current state, so dated `now`. One finding per identity.
+Current state, so dated `now`; `since` is the grant that crossed the line.
+One finding per identity.
 """
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
 from typing import Iterable, Sequence
 
@@ -26,23 +28,24 @@ def detect(
 ) -> list[Finding]:
     count = admin_repo_count(identity)
     baseline = peer_baseline(peers)
-    if count < config.PEER_ADMIN_MULTIPLIER * baseline:
+    threshold = config.PEER_ADMIN_MULTIPLIER * baseline
+    if count < threshold:
         return []
-    grants = sorted(identity.admin_grants(), key=lambda g: g.repo)
+    by_date = sorted(identity.admin_grants(), key=lambda g: (g.granted_at, g.repo))
+    crossing = by_date[max(0, math.ceil(threshold) - 1)]
     return [
         make_finding(
             NAME,
             identity,
             date=now,
+            since=crossing.granted_at,
             source=identity.source,
-            evidence_url=grant_url(grants[0]),
+            evidence_url=grant_url(crossing),
             reason=(
                 f"{identity.name} is admin on {count} repositories; others on the "
-                f"{identity.team} team typically have {baseline:g}."
+                f"{identity.team} team typically have {baseline:g}. More admin rights mean "
+                "a mistake or a stolen account reaches further."
             ),
-            fix=(
-                f"Reduce {identity.name}'s admin rights to the repositories they own "
-                f"(team norm: {baseline:g})."
-            ),
+            fix=f"Cut admin rights back to the team norm of {baseline:g}.",
         )
     ]

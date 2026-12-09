@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Iterable, Sequence
 
 from radar.models import Event, EventKind, Finding, Identity
-from radar.signals._common import make_finding, own_events
+from radar.signals._common import make_finding, own_events, short_repo
 
 NAME = "unreviewed_merge"
 
@@ -31,8 +31,14 @@ def detect(
                 date=e.timestamp,
                 source=e.source,
                 evidence_url=e.url,
-                reason=f"{identity.name} merged {pr} into {e.repo} without anyone reviewing it.",
-                fix=f"Get a retroactive review of {pr} and turn on required reviews for {e.repo}.",
+                reason=(
+                    f"{identity.name} merged {pr} into {short_repo(e.repo)} with no approving "
+                    "review. No one else checked the code before it went in."
+                ),
+                fix=(
+                    f"Get a review of {pr} after the fact and require reviews on "
+                    f"{short_repo(e.repo)}."
+                ),
             )
         )
     return findings

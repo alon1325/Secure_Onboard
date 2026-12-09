@@ -1,6 +1,6 @@
 from radar.models import EventKind, Severity
 from radar.signals import unused_admin
-from tests.helpers import NOW, event, identity
+from tests.helpers import NOW, days_ago, event, identity
 
 
 def test_fires_when_admin_held_14_days_without_activity():
@@ -9,13 +9,21 @@ def test_fires_when_admin_held_14_days_without_activity():
     assert f.signal == "unused_admin"
     assert f.severity is Severity.LOW
     assert f.date == NOW
-    assert "acme/api" in f.reason
+    assert f.since == days_ago(14)  # never used: idle since the grant
+    assert "admin rights on api " in f.reason
+    assert "since 18 May 2026" in f.reason
 
 
 def test_silent_when_admin_used_recently():
     me = identity(admin_repos={"acme/api": 20})
     recent_push = event(EventKind.PUSH, age_days=3, repo="acme/api", files=["src/x.py"])
     assert unused_admin.detect(me, [recent_push], [], now=NOW) == []
+
+
+def test_silent_when_activity_exactly_14_days_ago():
+    me = identity(admin_repos={"acme/api": 20})
+    push = event(EventKind.PUSH, age_days=14, repo="acme/api", files=["src/x.py"])
+    assert unused_admin.detect(me, [push], [], now=NOW) == []
 
 
 def test_silent_when_admin_granted_13_days_ago():
@@ -29,7 +37,8 @@ def test_activity_on_another_repo_does_not_count():
     assert len(unused_admin.detect(me, [other_push], [], now=NOW)) == 1
 
 
-def test_old_activity_does_not_count():
+def test_old_activity_does_not_count_and_sets_since():
     me = identity(admin_repos={"acme/api": 20})
     old_push = event(EventKind.PUSH, age_days=15, repo="acme/api", files=["src/x.py"])
-    assert len(unused_admin.detect(me, [old_push], [], now=NOW)) == 1
+    [f] = unused_admin.detect(me, [old_push], [], now=NOW)
+    assert f.since == days_ago(15)

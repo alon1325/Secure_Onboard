@@ -50,6 +50,12 @@ UNUSED_ADMIN_DAYS = 14
 PEER_ADMIN_MULTIPLIER = 2
 PEER_MEDIAN_FLOOR = 1
 
+# --- Wording --------------------------------------------------------------------
+# Reasons list at most this many repositories by name, then "and N more".
+REASON_MAX_LISTED = 3
+# Upper bound on a reason's length, enforced by tests.
+REASON_MAX_CHARS = 240
+
 # ci_config_changed: a pushed file path matching any of these prefixes/names.
 CI_CONFIG_PATTERNS: tuple[str, ...] = (
     ".github/workflows/",

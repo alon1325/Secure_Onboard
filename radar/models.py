@@ -79,6 +79,10 @@ class Finding:
 
     `reason` is plain English for a non-security reader; `fix` is the action a
     human could approve to resolve it.
+
+    `date` is what scoring windows on. For a one-off event it is when the event
+    happened. For an ongoing condition (e.g. unused admin) it is when the
+    condition was observed, and `since` says when the condition began.
     """
 
     signal: str
@@ -89,3 +93,4 @@ class Finding:
     evidence_url: str
     reason: str
     fix: str
+    since: datetime | None = None

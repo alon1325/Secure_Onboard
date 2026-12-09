@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Iterable, Sequence
 
 from radar.models import Event, EventKind, Finding, Identity
-from radar.signals._common import make_finding, own_events
+from radar.signals._common import make_finding, own_events, short_repo
 
 NAME = "repo_made_public"
 
@@ -30,10 +30,10 @@ def detect(
                 source=e.source,
                 evidence_url=e.url,
                 reason=(
-                    f"{identity.name} made {e.repo} public. "
+                    f"{identity.name} made {short_repo(e.repo)} public. "
                     "Its code and full history are now visible to anyone on the internet."
                 ),
-                fix=f"Set {e.repo} back to private and review what was exposed.",
+                fix=f"Set {short_repo(e.repo)} back to private and check what was exposed.",
             )
         )
     return findings

@@ -1,7 +1,9 @@
 """unused_admin: admin rights held UNUSED_ADMIN_DAYS+ with no activity on that repo.
 
 This describes a current state, so the finding is dated `now`: it keeps
-counting for as long as the unused access exists. One finding per identity.
+counting for as long as the unused access exists. `since` is the last time
+any of the listed repos was used (or granted, if never used), so "none of
+these used since <since>" is true. One finding per identity.
 """
 
 from __future__ import annotations
@@ -11,7 +13,7 @@ from typing import Iterable, Sequence
 
 from radar import config
 from radar.models import Event, Finding, Identity
-from radar.signals._common import grant_url, make_finding
+from radar.signals._common import fmt_date, grant_url, make_finding, repo_list
 
 NAME = "unused_admin"
 
@@ -24,32 +26,37 @@ def detect(
     now: datetime,
 ) -> list[Finding]:
     period = timedelta(days=config.UNUSED_ADMIN_DAYS)
-    since = now - period
-    active_repos = {
-        e.repo for e in events if e.actor_id == identity.id and since <= e.timestamp <= now
-    }
-    unused = sorted(
-        (
-            g
-            for g in identity.admin_grants()
-            if now - g.granted_at >= period and g.repo not in active_repos
-        ),
-        key=lambda g: g.repo,
-    )
+    last_used: dict[str, datetime] = {}
+    for e in events:
+        if e.actor_id == identity.id and e.timestamp <= now:
+            if e.repo not in last_used or e.timestamp > last_used[e.repo]:
+                last_used[e.repo] = e.timestamp
+
+    unused = []
+    for g in identity.admin_grants():
+        last = last_used.get(g.repo)
+        held_long_enough = now - g.granted_at >= period
+        idle_long_enough = last is None or now - last > period
+        if held_long_enough and idle_long_enough:
+            unused.append((g, max(g.granted_at, last or g.granted_at)))
     if not unused:
         return []
-    repos = ", ".join(g.repo for g in unused)
+
+    unused.sort(key=lambda pair: pair[0].repo)
+    since = max(idle for _, idle in unused)
+    repos = [g.repo for g, _ in unused]
     return [
         make_finding(
             NAME,
             identity,
             date=now,
+            since=since,
             source=identity.source,
-            evidence_url=grant_url(unused[0]),
+            evidence_url=grant_url(unused[0][0]),
             reason=(
-                f"{identity.name} has admin rights on {repos} but has not done anything "
-                f"there in {config.UNUSED_ADMIN_DAYS} days."
+                f"{identity.name} has admin rights on {repo_list(repos)} but has not "
+                f"used them since {fmt_date(since)}. Unused admin rights add risk for no benefit."
             ),
-            fix=f"Remove {identity.name}'s admin rights on {repos}.",
+            fix=f"Remove admin rights on {repo_list(repos)}.",
         )
     ]
