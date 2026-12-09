@@ -5,8 +5,8 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Iterable, Sequence
 
-from radar.models import Event, EventKind, Finding, Identity
-from radar.signals._common import make_finding, own_events, short_repo
+from radar.models import ActionKind, Event, EventKind, Finding, Identity
+from radar.signals._common import make_action, make_finding, own_events, short_repo
 
 NAME = "secret_pushed"
 
@@ -41,9 +41,13 @@ def detect(
                     f"{identity.name} pushed {article(secret_type)} to {short_repo(e.repo)}. "
                     "Anyone who can read the repository's history can use it."
                 ),
-                fix=(
+                action=make_action(
+                    ActionKind.ROTATE_SECRET,
+                    identity,
                     f"Revoke and replace the {secret_type}, then remove it from "
-                    f"{short_repo(e.repo)}'s history."
+                    f"{short_repo(e.repo)}'s history.",
+                    repos=[e.repo],
+                    event_ids=[e.id],
                 ),
             )
         )

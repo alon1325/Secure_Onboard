@@ -6,8 +6,8 @@ from datetime import datetime
 from typing import Iterable, Sequence
 
 from radar import config
-from radar.models import Event, EventKind, Finding, Identity
-from radar.signals._common import make_finding, own_events, short_repo
+from radar.models import ActionKind, Event, EventKind, Finding, Identity
+from radar.signals._common import make_action, make_finding, own_events, short_repo
 
 NAME = "ci_config_changed"
 
@@ -47,7 +47,13 @@ def detect(
                     f"{identity.name} changed the build pipeline of {short_repo(e.repo)} "
                     f"({', '.join(ci_files)}). Pipelines run with deploy credentials."
                 ),
-                fix=f"Ask a pipeline owner to review the change to {', '.join(ci_files)}.",
+                action=make_action(
+                    ActionKind.REVIEW_CHANGE,
+                    identity,
+                    f"Ask a pipeline owner to review the change to {', '.join(ci_files)}.",
+                    repos=[e.repo],
+                    event_ids=[e.id],
+                ),
             )
         )
     return findings

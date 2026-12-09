@@ -22,6 +22,10 @@ URGENT_MIN_POINTS = 8
 # Only findings dated within this many days before "now" count toward the score.
 SCORE_WINDOW_DAYS = 30
 
+# "What lowers the score" tries every combination of up to this many candidate
+# actions per person (2^12 = 4096 simulations), and falls back to greedy above.
+FIX_SEARCH_MAX_ACTIONS = 12
+
 # --- Signals --------------------------------------------------------------------
 SIGNAL_SEVERITY: dict[str, Severity] = {
     "secret_pushed": Severity.HIGH,

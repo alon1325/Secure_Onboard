@@ -14,8 +14,12 @@ explains every score, and proposes fixes that a human must approve.
 - radar/sources/   one module per source; each returns normalized Event and Identity objects
 - radar/signals/   one function per signal: (identity, events, peers) -> list[Finding]
 - radar/scoring.py severity points, levels, always-urgent rules, "what lowers the score"
+                   (fewest Actions that reach OK, given an outcome function)
+- radar/engine.py  runs signals per identity, scores, and simulates Actions
+                   (re-runs signals on the changed state) to plan fixes
 - radar/peers.py   team baselines (median admin repo count per team)
 - radar/scenarios/ labeled synthetic orgs + an evaluator that reports detection rate and false positives
+                   (`python -m radar evaluate`; add an edge-case person for each tuning decision)
 - radar/server.py  FastAPI dashboard + approve endpoint
 - tests/           pytest, mirrors the package layout
 

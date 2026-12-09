@@ -12,7 +12,7 @@ from radar.scenarios import SCENARIOS
 from radar.scenarios.base import Scenario
 from radar.scenarios.demo_org import build_demo_org
 from radar.scenarios.evaluate import evaluate, render_report
-from radar.scoring import ScoreCard, points
+from radar.scoring import ScoreCard
 
 _LEVEL_ORDER = {"urgent": 0, "review": 1, "ok": 2}
 
@@ -52,8 +52,8 @@ def render_score_table(org: Scenario,cards: Sequence[ScoreCard], now: datetime) 
         for ident in flagged:
             card = by_id[ident.id]
             lines.append(f"  {ident.name} ({card.points} -> {card.points_after_fixes})")
-            for f in card.fixes:
-                lines.append(f"    - [{f.signal}, -{points(f)}] {f.fix}")
+            for action in card.fixes:
+                lines.append(f"    - {action.description}")
     return "\n".join(lines)
 
 

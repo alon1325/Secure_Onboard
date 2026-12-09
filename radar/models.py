@@ -77,7 +77,7 @@ class Event:
 class Finding:
     """One piece of evidence that raised an identity's risk.
 
-    `reason` is plain English for a non-security reader; `fix` is the action a
+    `reason` is plain English for a non-security reader; `action` is the fix a
     human could approve to resolve it.
 
     `date` is what scoring windows on. For a one-off event it is when the event
@@ -92,5 +92,48 @@ class Finding:
     source: str
     evidence_url: str
     reason: str
-    fix: str
+    action: Action
     since: datetime | None = None
+
+    @property
+    def fix(self) -> str:
+        return self.action.description
+
+
+class ActionKind(str, Enum):
+    ROTATE_SECRET = "rotate_secret"
+    MAKE_PRIVATE = "make_private"
+    REMOVE_COLLABORATOR = "remove_collaborator"
+    REVIEW_CHANGE = "review_change"
+    DOWNGRADE_ADMIN = "downgrade_admin"
+
+
+@dataclass(frozen=True)
+class Action:
+    """A concrete remediation a human can approve.
+
+    Its effect is structured so it can be simulated (what would the score be
+    after?) and, later, executed:
+      repos      DOWNGRADE_ADMIN: repos whose admin grant becomes write.
+                 Other kinds: the repo the action touches.
+      event_ids  events whose findings this action resolves.
+      subject    e.g. the outside account to remove.
+    """
+
+    kind: ActionKind
+    identity_id: str
+    description: str
+    repos: tuple[str, ...] = ()
+    event_ids: tuple[str, ...] = ()
+    subject: str = ""
+
+    @property
+    def effect(self) -> tuple:
+        """Two actions with the same effect are the same fix, whatever the wording."""
+        return (
+            self.kind,
+            self.identity_id,
+            tuple(sorted(self.repos)),
+            tuple(sorted(self.event_ids)),
+            self.subject,
+        )

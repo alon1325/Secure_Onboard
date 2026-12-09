@@ -5,8 +5,8 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Iterable, Sequence
 
-from radar.models import Event, EventKind, Finding, Identity
-from radar.signals._common import make_finding, own_events, short_repo
+from radar.models import ActionKind, Event, EventKind, Finding, Identity
+from radar.signals._common import make_action, make_finding, own_events, short_repo
 
 NAME = "external_access_granted"
 
@@ -36,7 +36,14 @@ def detect(
                     f"{permission} access to {short_repo(e.repo)}. "
                     "Outside accounts are not covered by company offboarding."
                 ),
-                fix=f"Remove {invitee} from {short_repo(e.repo)} unless the access is approved.",
+                action=make_action(
+                    ActionKind.REMOVE_COLLABORATOR,
+                    identity,
+                    f"Remove {invitee} from {short_repo(e.repo)} unless the access is approved.",
+                    repos=[e.repo],
+                    event_ids=[e.id],
+                    subject=invitee,
+                ),
             )
         )
     return findings

@@ -1,12 +1,15 @@
 import pytest
 
-from radar.models import Level
+from radar import config
+from radar.models import Action, ActionKind, Level
 from radar.scoring import (
-    fixes_to_ok,
+    candidate_actions,
     in_window,
     level_for,
     level_for_points,
+    plan_fixes,
     score_identity,
+    total_points,
 )
 from tests.helpers import NOW, finding
 
@@ -65,10 +68,11 @@ def test_old_always_urgent_finding_no_longer_forces_urgent():
 
 
 def test_fixes_empty_when_already_ok():
-    assert fixes_to_ok([finding("unused_admin"), finding("unused_admin")]) == []
+    findings = [finding("unused_admin", 1), finding("unused_admin", 2)]
+    assert plan_fixes(findings) == ((), findings)
 
 
-def test_fixes_pick_the_fewest_findings():
+def test_fixes_pick_the_fewest_actions():
     findings = [
         finding("unused_admin"),  # 1
         finding("unreviewed_merge"),  # 3
@@ -77,17 +81,65 @@ def test_fixes_pick_the_fewest_findings():
     ]
     # total 13. Removing the 6 leaves 7 (review); removing a 3 as well leaves 4;
     # one more 3 leaves 1 -> OK. Three fixes, and no two-fix set gets to <= 2.
-    fixes = fixes_to_ok(findings)
-    assert [f.signal for f in fixes][0] == "external_access_granted"
+    fixes, remaining = plan_fixes(findings)
     assert len(fixes) == 3
-    remaining = [f for f in findings if f not in fixes]
-    assert level_for(remaining) is Level.OK
+    assert "fix external_access_granted" in [a.description for a in fixes]
+    assert [f.signal for f in remaining] == ["unused_admin"]
 
 
 def test_fixes_always_include_always_urgent_findings():
     findings = [finding("secret_pushed"), finding("unused_admin")]
-    fixes = fixes_to_ok(findings)
-    assert [f.signal for f in fixes] == ["secret_pushed"]
+    fixes, _ = plan_fixes(findings)
+    assert [a.description for a in fixes] == ["fix secret_pushed"]
+
+
+def test_one_action_can_clear_several_findings():
+    downgrade = Action(ActionKind.DOWNGRADE_ADMIN, "u1", "downgrade a, b", repos=("a", "b"))
+    findings = [
+        finding("early_admin", action=downgrade),
+        finding("access_above_peers", action=downgrade),
+        finding("unused_admin"),
+    ]
+    assert candidate_actions(findings).count(downgrade) == 1
+    fixes, remaining = plan_fixes(findings)
+    assert fixes == (downgrade,)
+    assert total_points(remaining) == 1
+
+
+def test_same_effect_with_different_wording_is_one_action():
+    a1 = Action(ActionKind.DOWNGRADE_ADMIN, "u1", "wording one", repos=("b", "a"))
+    a2 = Action(ActionKind.DOWNGRADE_ADMIN, "u1", "wording two", repos=("a", "b"))
+    findings = [finding("early_admin", action=a1), finding("access_above_peers", action=a2)]
+    assert len(candidate_actions(findings)) == 1
+
+
+def test_outcome_callback_decides_what_remains():
+    # A custom outcome where a single action clears everything.
+    findings = [finding("external_access_granted"), finding("unreviewed_merge")]
+    fixes, remaining = plan_fixes(findings, outcome=lambda actions: [])
+    assert len(fixes) == 1 and remaining == []
+
+
+def test_prefers_lower_remaining_score_among_equal_size_plans():
+    findings = [finding("external_access_granted"), finding("unused_admin")]  # 7
+    fixes, remaining = plan_fixes(findings)
+    assert [a.description for a in fixes] == ["fix external_access_granted"]
+    assert total_points(remaining) == 1
+
+
+def test_greedy_fallback_above_search_limit(monkeypatch):
+    monkeypatch.setattr(config, "FIX_SEARCH_MAX_ACTIONS", 1)
+    findings = [
+        finding("external_access_granted"),  # 6
+        finding("unreviewed_merge"),  # 3
+        finding("unused_admin"),  # 1
+    ]
+    fixes, remaining = plan_fixes(findings)
+    assert level_for(remaining) is Level.OK
+    assert [a.description for a in fixes] == [
+        "fix external_access_granted",
+        "fix unreviewed_merge",
+    ]
 
 
 def test_scorecard_reports_points_after_fixes():

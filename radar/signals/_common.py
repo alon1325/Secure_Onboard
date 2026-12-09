@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Iterable, Sequence
 
 from radar import config
-from radar.models import Event, EventKind, Finding, Grant, Identity
+from radar.models import Action, ActionKind, Event, EventKind, Finding, Grant, Identity
 
 
 def grant_url(grant: Grant) -> str:
@@ -49,7 +49,7 @@ def make_finding(
     source: str,
     evidence_url: str,
     reason: str,
-    fix: str,
+    action: Action,
     since: datetime | None = None,
 ) -> Finding:
     """Build a Finding; severity always comes from config, never from the caller."""
@@ -61,6 +61,25 @@ def make_finding(
         source=source,
         evidence_url=evidence_url,
         reason=reason,
-        fix=fix,
+        action=action,
         since=since,
+    )
+
+
+def make_action(
+    kind: ActionKind,
+    identity: Identity,
+    description: str,
+    *,
+    repos: Iterable[str] = (),
+    event_ids: Iterable[str] = (),
+    subject: str = "",
+) -> Action:
+    return Action(
+        kind=kind,
+        identity_id=identity.id,
+        description=description,
+        repos=tuple(repos),
+        event_ids=tuple(event_ids),
+        subject=subject,
     )

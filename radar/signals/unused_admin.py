@@ -12,8 +12,8 @@ from datetime import datetime, timedelta
 from typing import Iterable, Sequence
 
 from radar import config
-from radar.models import Event, Finding, Identity
-from radar.signals._common import fmt_date, grant_url, make_finding, repo_list
+from radar.models import ActionKind, Event, Finding, Identity
+from radar.signals._common import fmt_date, grant_url, make_action, make_finding, repo_list
 
 NAME = "unused_admin"
 
@@ -57,6 +57,11 @@ def detect(
                 f"{identity.name} has admin rights on {repo_list(repos)} but has not "
                 f"used them since {fmt_date(since)}. Unused admin rights add risk for no benefit."
             ),
-            fix=f"Remove admin rights on {repo_list(repos)}.",
+            action=make_action(
+                ActionKind.DOWNGRADE_ADMIN,
+                identity,
+                f"Downgrade to write access on {repo_list(repos)}.",
+                repos=repos,
+            ),
         )
     ]

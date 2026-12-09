@@ -11,8 +11,8 @@ from datetime import datetime, timedelta
 from typing import Iterable, Sequence
 
 from radar import config
-from radar.models import Event, Finding, Identity
-from radar.signals._common import grant_url, make_finding, repo_list
+from radar.models import ActionKind, Event, Finding, Identity
+from radar.signals._common import grant_url, make_action, make_finding, repo_list
 
 NAME = "early_admin"
 
@@ -45,6 +45,11 @@ def detect(
                 f"{identity.name} got admin rights on {repo_list(repos)} in their first "
                 f"{config.EARLY_ADMIN_DAYS} days. New hires rarely need admin that early."
             ),
-            fix=f"Downgrade to write access on {repo_list(repos)} until admin is justified.",
+            action=make_action(
+                ActionKind.DOWNGRADE_ADMIN,
+                identity,
+                f"Downgrade to write access on {repo_list(repos)} until admin is justified.",
+                repos=repos,
+            ),
         )
     ]

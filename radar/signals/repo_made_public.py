@@ -5,8 +5,8 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Iterable, Sequence
 
-from radar.models import Event, EventKind, Finding, Identity
-from radar.signals._common import make_finding, own_events, short_repo
+from radar.models import ActionKind, Event, EventKind, Finding, Identity
+from radar.signals._common import make_action, make_finding, own_events, short_repo
 
 NAME = "repo_made_public"
 
@@ -33,7 +33,13 @@ def detect(
                     f"{identity.name} made {short_repo(e.repo)} public. "
                     "Its code and full history are now visible to anyone on the internet."
                 ),
-                fix=f"Set {short_repo(e.repo)} back to private and check what was exposed.",
+                action=make_action(
+                    ActionKind.MAKE_PRIVATE,
+                    identity,
+                    f"Set {short_repo(e.repo)} back to private and check what was exposed.",
+                    repos=[e.repo],
+                    event_ids=[e.id],
+                ),
             )
         )
     return findings

@@ -5,7 +5,16 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from radar import config
-from radar.models import ADMIN_ROLE, Event, EventKind, Finding, Grant, Identity
+from radar.models import (
+    ADMIN_ROLE,
+    Action,
+    ActionKind,
+    Event,
+    EventKind,
+    Finding,
+    Grant,
+    Identity,
+)
 
 NOW = datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc)
 
@@ -14,7 +23,13 @@ def days_ago(n: float) -> datetime:
     return NOW - timedelta(days=n)
 
 
-def finding(signal: str, age_days: float = 1, identity_id: str = "u1") -> Finding:
+def finding(
+    signal: str,
+    age_days: float = 1,
+    identity_id: str = "u1",
+    action: Action | None = None,
+) -> Finding:
+    """By default each finding gets its own action, so findings are independent."""
     return Finding(
         signal=signal,
         identity_id=identity_id,
@@ -23,7 +38,13 @@ def finding(signal: str, age_days: float = 1, identity_id: str = "u1") -> Findin
         source="github",
         evidence_url=f"https://example.test/{signal}",
         reason="test",
-        fix="test",
+        action=action
+        or Action(
+            kind=ActionKind.REVIEW_CHANGE,
+            identity_id=identity_id,
+            description=f"fix {signal}",
+            event_ids=(f"{signal}-{age_days}",),
+        ),
     )
 
 
