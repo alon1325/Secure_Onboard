@@ -54,6 +54,14 @@ def test_refuses_a_link_to_somewhere_else(tmp_path):
         login_link(session(tmp_path), lambda *a: {"url": "https://evil.example/login?code=x"})
 
 
+def test_token_request_uses_no_proxy_and_follows_no_redirect():
+    handlers = cli._NO_PROXY.handlers
+    assert any(isinstance(h, cli._NoRedirects) for h in handlers)
+    assert not any(type(h).__name__ == "HTTPRedirectHandler" for h in handlers)
+    # ProxyHandler({}) replaces the env-var default and, having no proxies, adds none.
+    assert not any(isinstance(h, cli.urllib.request.ProxyHandler) and h.proxies for h in handlers)
+
+
 def test_open_command_sends_the_link_to_the_browser_not_the_terminal(monkeypatch, capsys):
     opened = []
     monkeypatch.setattr(cli, "login_link", lambda: LINK)

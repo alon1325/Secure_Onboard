@@ -158,7 +158,14 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
 
 _LOOPBACK_URL = re.compile(r"^http://127\.0\.0\.1:\d{1,5}$")
-_NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+class _NoRedirects(urllib.request.HTTPRedirectHandler):
+    """The request carries the run token: never follow it anywhere else."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None  # urllib then raises HTTPError, reported as "did not answer"
+
+
+_NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirects)
 
 
 def _post_json(url: str, headers: dict[str, str]) -> dict:
