@@ -12,7 +12,8 @@ from radar.export import (
     render_dashboard,
     signal_label,
 )
-from radar.models import EventKind, Level
+from radar.models import Level
+from radar.sources.github.vocab import GitHubEvent
 from radar.scenarios.base import ScenarioBuilder
 from radar.scenarios.demo_org import build_demo_org
 from tests.helpers import NOW
@@ -30,7 +31,7 @@ def demo_html():
 def hostile_org():
     b = ScenarioBuilder("hostile", "acme-test", NOW)
     who = b.person("evil-1", HOSTILE, '"><img src=x>', 10, Level.URGENT)
-    b.event(who, EventKind.SECRET_SCANNING_ALERT, 2, "repo", secret_type=HOSTILE, resolution=None)
+    b.event(who, GitHubEvent.SECRET_SCANNING_ALERT, 2, "repo", secret_type=HOSTILE, resolution=None)
     return b.build()
 
 

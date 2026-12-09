@@ -80,8 +80,8 @@ def independent_outcome(findings: Sequence[Finding]) -> Outcome:
 
 
 def _blast(actions: Sequence[Action]) -> int:
-    """How disruptive a plan is: repos touched plus actions taken."""
-    return sum(len(a.repos) for a in actions) + len(actions)
+    """How disruptive a plan is: resources touched plus actions taken."""
+    return sum(len(a.resources) for a in actions) + len(actions)
 
 
 def plan_fixes(

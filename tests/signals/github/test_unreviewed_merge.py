@@ -1,8 +1,9 @@
-from radar.models import EventKind, Severity
-from radar.signals import unreviewed_merge
+from radar.models import Severity
+from radar.sources.github.vocab import GitHubEvent
+from radar.signals.github import unreviewed_merge
 from tests.helpers import NOW, event, identity
 
-MERGE = EventKind.PULL_REQUEST_MERGED
+MERGE = GitHubEvent.PULL_REQUEST_MERGED
 
 
 def test_fires_when_pr_merged_without_approval():

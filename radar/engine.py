@@ -14,24 +14,25 @@ from dataclasses import replace
 from datetime import datetime
 from typing import Iterable, Sequence
 
-from radar.models import Action, ActionKind, Event, Finding, Identity
+from radar.models import Action, Event, Finding, Identity
 from radar.peers import team_peers
 from radar.scoring import ScoreCard, counted, score_identity
 from radar.signals import run_all
 
 
 def apply_actions(identity: Identity, actions: Sequence[Action]) -> Identity:
-    """The identity as it would be after the actions: downgraded grants become write."""
-    downgrade = {
-        repo
+    """The identity as it would be after the actions. Source-neutral: any action
+    listing a resource in `drops_privilege` lowers that grant in its source."""
+    drop = {
+        (a.source, resource)
         for a in actions
-        if a.kind is ActionKind.DOWNGRADE_ADMIN and a.identity_id == identity.id
-        for repo in a.repos
+        if a.identity_id == identity.id
+        for resource in a.drops_privilege
     }
-    if not downgrade:
+    if not drop:
         return identity
     grants = tuple(
-        replace(g, role="write") if g.role == "admin" and g.repo in downgrade else g
+        replace(g, privileged=False) if g.privileged and (g.source, g.resource) in drop else g
         for g in identity.grants
     )
     return replace(identity, grants=grants)

@@ -1,4 +1,8 @@
-"""Team baselines: what is normal admin access for someone on this team?"""
+"""Team baselines: what is normal privileged access for someone on this team?
+
+Counts are per source: admin on 3 GitHub repos and admin on 3 AWS accounts
+are different things and are never added together.
+"""
 
 from __future__ import annotations
 
@@ -14,21 +18,22 @@ def team_peers(identity: Identity, everyone: Iterable[Identity]) -> list[Identit
     return [p for p in everyone if p.team == identity.team and p.id != identity.id]
 
 
-def admin_repo_count(identity: Identity) -> int:
-    return len({g.repo for g in identity.admin_grants()})
+def privileged_count(identity: Identity, source: str) -> int:
+    return len({g.resource for g in identity.privileged_grants(source)})
 
 
-def peer_baseline(peers: Sequence[Identity]) -> float:
-    """Median admin repo count of the peers, floored so an all-zero team
-    doesn't make a single admin grant look like an outlier."""
+def peer_baseline(peers: Sequence[Identity], source: str) -> float:
+    """Median privileged count of the peers in one source, floored so an all-zero
+    team doesn't make a single admin grant look like an outlier."""
     if not peers:
         return float(config.PEER_MEDIAN_FLOOR)
-    return max(float(config.PEER_MEDIAN_FLOOR), float(median(admin_repo_count(p) for p in peers)))
+    counts = [privileged_count(p, source) for p in peers]
+    return max(float(config.PEER_MEDIAN_FLOOR), float(median(counts)))
 
 
-def team_medians(everyone: Iterable[Identity]) -> dict[str, float]:
-    """Raw median admin repo count per team (whole team, no floor), for reporting."""
+def team_medians(everyone: Iterable[Identity], source: str) -> dict[str, float]:
+    """Raw median privileged count per team in one source (no floor), for reporting."""
     by_team: dict[str, list[int]] = {}
     for p in everyone:
-        by_team.setdefault(p.team, []).append(admin_repo_count(p))
+        by_team.setdefault(p.team, []).append(privileged_count(p, source))
     return {team: float(median(counts)) for team, counts in sorted(by_team.items())}

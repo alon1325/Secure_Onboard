@@ -17,8 +17,9 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from radar.models import EventKind, Level
+from radar.models import Level
 from radar.scenarios.base import Scenario, ScenarioBuilder
+from radar.sources.github.vocab import GitHubEvent
 
 NAME = "demo"
 ORG = "acme-demo"
@@ -35,7 +36,7 @@ def build_demo_org(now: datetime) -> Scenario:
     b.push(dana, 17, "payments-api", "src/billing/client.py", "config/settings.py")
     b.event(
         dana,
-        EventKind.SECRET_SCANNING_ALERT,
+        GitHubEvent.SECRET_SCANNING_ALERT,
         17,
         "payments-api",
         secret_type="AWS access key",
@@ -80,7 +81,7 @@ def build_demo_org(now: datetime) -> Scenario:
     b.push(omer, 2, "platform-k8s", "charts/ingress/values.yaml")
     b.event(
         omer,
-        EventKind.COLLABORATOR_INVITED,
+        GitHubEvent.COLLABORATOR_ADDED,
         5,
         "platform-terraform",
         invitee="freelance-ops-42",
@@ -100,7 +101,7 @@ def build_demo_org(now: datetime) -> Scenario:
         b.push(login, 2, repo, "README.md")
     b.event(
         "maya-g",
-        EventKind.COLLABORATOR_INVITED,
+        GitHubEvent.COLLABORATOR_ADDED,
         8,
         "platform-k8s",
         invitee="eitan-b",
@@ -124,7 +125,7 @@ def build_demo_org(now: datetime) -> Scenario:
     b.push(roni, 10, "growth-analytics", "tests/fixtures/fake_keys.py")
     b.event(
         roni,
-        EventKind.SECRET_SCANNING_ALERT,
+        GitHubEvent.SECRET_SCANNING_ALERT,
         10,
         "growth-analytics",
         secret_type="Stripe test key",

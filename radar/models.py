@@ -1,7 +1,14 @@
 """Normalized data model shared by sources, signals and scoring.
 
-Every source (GitHub today, Okta/AWS later) must translate its raw data into
-these types, so signals and scoring never see source-specific shapes.
+Nothing here is specific to one source. A source (GitHub, AWS, a firewall...)
+translates its raw data into these types:
+
+  Identity  a person, with their account id in each source
+  Grant     access a person holds on one resource (repo, AWS account, firewall...)
+  Event     something a person did, in one source, on one resource
+
+Event kinds and action kinds are plain strings owned by each source
+(e.g. "github.push"), so adding a source never touches this file.
 All datetimes are timezone-aware UTC.
 """
 
@@ -25,52 +32,100 @@ class Level(str, Enum):
     URGENT = "urgent"
 
 
-class EventKind(str, Enum):
-    """Normalized activity types the signals understand."""
-
-    SECRET_SCANNING_ALERT = "secret_scanning_alert"  # details: secret_type, resolution
-    REPO_VISIBILITY_CHANGED = "repo_visibility_changed"  # details: from, to
-    COLLABORATOR_INVITED = "collaborator_invited"  # details: invitee, external, permission
-    PUSH = "push"  # details: files (list of changed paths)
-    PULL_REQUEST_MERGED = "pull_request_merged"  # details: approvals, number
-
-
-ADMIN_ROLE = "admin"
-
-
 @dataclass(frozen=True)
 class Grant:
-    """A permission an identity currently holds on one repository."""
+    """Access an identity currently holds on one resource.
 
-    repo: str
-    role: str  # "read" | "write" | ADMIN_ROLE
+    `privileged` marks admin-level access in that source's terms (GitHub repo
+    admin, AWS AdministratorAccess, firewall admin...). Cross-source signals
+    such as early_admin look only at this flag, never at `role`.
+    """
+
+    source: str
+    resource: str
+    role: str
+    privileged: bool
     granted_at: datetime
+    resource_type: str = "resource"  # singular noun for wording: "repository", "AWS account"
     url: str = ""
 
 
 @dataclass(frozen=True)
 class Identity:
+    """A person. `id` is the canonical id; `accounts` maps source -> account id."""
+
     id: str
     name: str
     team: str
     joined_at: datetime
-    source: str = "github"
+    accounts: Mapping[str, str] = field(default_factory=dict)
     grants: tuple[Grant, ...] = ()
 
-    def admin_grants(self) -> list[Grant]:
-        return [g for g in self.grants if g.role == ADMIN_ROLE]
+    def privileged_grants(self, source: str | None = None) -> list[Grant]:
+        return [
+            g for g in self.grants if g.privileged and (source is None or g.source == source)
+        ]
+
+    def grant_sources(self) -> list[str]:
+        return sorted({g.source for g in self.grants})
 
 
 @dataclass(frozen=True)
 class Event:
+    """Something an identity did. `actor_id` is the canonical Identity.id."""
+
     id: str
     actor_id: str
-    kind: EventKind
+    kind: str  # namespaced by source, e.g. "github.push"
     timestamp: datetime
     source: str
-    repo: str
+    resource: str
     url: str
     details: Mapping[str, Any] = field(default_factory=dict)
+
+
+def revoke_privilege_kind(source: str) -> str:
+    """The one action kind every source with privileged grants must execute:
+    lower the listed privileged grants to the source's normal level."""
+    return f"{source}.revoke_privilege"
+
+
+@dataclass(frozen=True)
+class Action:
+    """A concrete remediation a human can approve.
+
+    The effect is structured and source-neutral so the engine can simulate it
+    (what would the score be after?) and an executor can carry it out:
+      drops_privilege  resources whose privileged grant would be lowered
+      event_ids        events whose findings this action resolves
+      resources        every resource the action touches (for display and
+                       server-side re-validation before execution)
+      subject          e.g. the outside account to remove
+    `kind` is namespaced by source ("github.remove_collaborator"), and is what
+    an executor dispatches on.
+    """
+
+    kind: str
+    source: str
+    identity_id: str
+    description: str
+    resources: tuple[str, ...] = ()
+    drops_privilege: tuple[str, ...] = ()
+    event_ids: tuple[str, ...] = ()
+    subject: str = ""
+
+    @property
+    def effect(self) -> tuple:
+        """Two actions with the same effect are the same fix, whatever the wording."""
+        return (
+            self.kind,
+            self.source,
+            self.identity_id,
+            tuple(sorted(self.resources)),
+            tuple(sorted(self.drops_privilege)),
+            tuple(sorted(self.event_ids)),
+            self.subject,
+        )
 
 
 @dataclass(frozen=True)
@@ -98,42 +153,3 @@ class Finding:
     @property
     def fix(self) -> str:
         return self.action.description
-
-
-class ActionKind(str, Enum):
-    ROTATE_SECRET = "rotate_secret"
-    MAKE_PRIVATE = "make_private"
-    REMOVE_COLLABORATOR = "remove_collaborator"
-    REVIEW_CHANGE = "review_change"
-    DOWNGRADE_ADMIN = "downgrade_admin"
-
-
-@dataclass(frozen=True)
-class Action:
-    """A concrete remediation a human can approve.
-
-    Its effect is structured so it can be simulated (what would the score be
-    after?) and, later, executed:
-      repos      DOWNGRADE_ADMIN: repos whose admin grant becomes write.
-                 Other kinds: the repo the action touches.
-      event_ids  events whose findings this action resolves.
-      subject    e.g. the outside account to remove.
-    """
-
-    kind: ActionKind
-    identity_id: str
-    description: str
-    repos: tuple[str, ...] = ()
-    event_ids: tuple[str, ...] = ()
-    subject: str = ""
-
-    @property
-    def effect(self) -> tuple:
-        """Two actions with the same effect are the same fix, whatever the wording."""
-        return (
-            self.kind,
-            self.identity_id,
-            tuple(sorted(self.repos)),
-            tuple(sorted(self.event_ids)),
-            self.subject,
-        )

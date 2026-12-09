@@ -1,13 +1,14 @@
 import pytest
 
-from radar.models import EventKind, Severity
-from radar.signals import ci_config_changed
-from radar.signals.ci_config_changed import is_ci_path
+from radar.models import Severity
+from radar.sources.github.vocab import GitHubEvent
+from radar.signals.github import ci_config_changed
+from radar.signals.github.ci_config_changed import is_ci_path
 from tests.helpers import NOW, event, identity
 
 
 def test_fires_when_workflow_file_pushed():
-    e = event(EventKind.PUSH, files=["src/app.py", ".github/workflows/deploy.yml"])
+    e = event(GitHubEvent.PUSH, files=["src/app.py", ".github/workflows/deploy.yml"])
     [f] = ci_config_changed.detect(identity(), [e], [], now=NOW)
     assert f.signal == "ci_config_changed"
     assert f.severity is Severity.MEDIUM
@@ -15,7 +16,7 @@ def test_fires_when_workflow_file_pushed():
 
 
 def test_silent_when_push_touches_only_code():
-    e = event(EventKind.PUSH, files=["src/app.py", "docs/github/workflows.md"])
+    e = event(GitHubEvent.PUSH, files=["src/app.py", "docs/github/workflows.md"])
     assert ci_config_changed.detect(identity(), [e], [], now=NOW) == []
 
 

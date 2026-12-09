@@ -1,5 +1,5 @@
 from radar.models import Identity, Severity
-from radar.signals import access_above_peers
+from radar.signals.access import access_above_peers
 from tests.helpers import NOW, days_ago, identity
 
 

@@ -5,8 +5,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Iterable, Sequence
 
-from radar.models import ActionKind, Event, EventKind, Finding, Identity
-from radar.signals._common import make_action, make_finding, own_events, short_repo
+from radar.models import Event, Finding, Identity
+from radar.signals._common import event_action, make_finding, own_events, short_name
+from radar.sources.github.vocab import GitHubAction, GitHubEvent
 
 NAME = "secret_pushed"
 
@@ -26,10 +27,11 @@ def detect(
     now: datetime,
 ) -> list[Finding]:
     findings = []
-    for e in own_events(identity, events, EventKind.SECRET_SCANNING_ALERT):
+    for e in own_events(identity, events, GitHubEvent.SECRET_SCANNING_ALERT):
         if e.details.get("resolution") in _DISMISSED:
             continue
         secret_type = e.details.get("secret_type") or "secret"
+        repo = short_name(e.resource)
         findings.append(
             make_finding(
                 NAME,
@@ -38,16 +40,14 @@ def detect(
                 source=e.source,
                 evidence_url=e.url,
                 reason=(
-                    f"{identity.name} pushed {article(secret_type)} to {short_repo(e.repo)}. "
+                    f"{identity.name} pushed {article(secret_type)} to {repo}. "
                     "Anyone who can read the repository's history can use it."
                 ),
-                action=make_action(
-                    ActionKind.ROTATE_SECRET,
+                action=event_action(
+                    GitHubAction.ROTATE_SECRET,
                     identity,
-                    f"Revoke and replace the {secret_type}, then remove it from "
-                    f"{short_repo(e.repo)}'s history.",
-                    repos=[e.repo],
-                    event_ids=[e.id],
+                    e,
+                    f"Revoke and replace the {secret_type}, then remove it from {repo}'s history.",
                 ),
             )
         )

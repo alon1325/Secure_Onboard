@@ -1,12 +1,13 @@
-"""external_access_granted: this person invited someone outside the org to a repository."""
+"""external_access_granted: this person gave someone outside the org access to a repository."""
 
 from __future__ import annotations
 
 from datetime import datetime
 from typing import Iterable, Sequence
 
-from radar.models import ActionKind, Event, EventKind, Finding, Identity
-from radar.signals._common import make_action, make_finding, own_events, short_repo
+from radar.models import Event, Finding, Identity
+from radar.signals._common import event_action, make_finding, own_events, short_name
+from radar.sources.github.vocab import GitHubAction, GitHubEvent
 
 NAME = "external_access_granted"
 
@@ -19,11 +20,12 @@ def detect(
     now: datetime,
 ) -> list[Finding]:
     findings = []
-    for e in own_events(identity, events, EventKind.COLLABORATOR_INVITED):
+    for e in own_events(identity, events, GitHubEvent.COLLABORATOR_ADDED):
         if not e.details.get("external"):
             continue
         invitee = e.details.get("invitee", "an outside account")
         permission = e.details.get("permission", "access")
+        repo = short_name(e.resource)
         findings.append(
             make_finding(
                 NAME,
@@ -33,15 +35,14 @@ def detect(
                 evidence_url=e.url,
                 reason=(
                     f"{identity.name} gave {invitee}, an account outside the company, "
-                    f"{permission} access to {short_repo(e.repo)}. "
+                    f"{permission} access to {repo}. "
                     "Outside accounts are not covered by company offboarding."
                 ),
-                action=make_action(
-                    ActionKind.REMOVE_COLLABORATOR,
+                action=event_action(
+                    GitHubAction.REMOVE_COLLABORATOR,
                     identity,
-                    f"Remove {invitee} from {short_repo(e.repo)} unless the access is approved.",
-                    repos=[e.repo],
-                    event_ids=[e.id],
+                    e,
+                    f"Remove {invitee} from {repo} unless the access is approved.",
                     subject=invitee,
                 ),
             )
