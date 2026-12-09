@@ -1,15 +1,24 @@
-/* Onboarding Radar static dashboard. Served as a file so the CSP can forbid inline styles. */
+/* Onboarding Radar static dashboard. Served as a file so the CSP can forbid inline styles.
+   Palette: light blue and white. Only the three levels add color (red / yellow / green),
+   always with an icon and a label. */
 
 :root {
   color-scheme: light;
-  --page: #f9f9f9;
+  --page: #f2f8fd;
   --surface: #ffffff;
-  --text: #191919;
-  --text-2: #666666;
-  --border: rgba(11, 11, 11, 0.10);
-  --grid: #e7e7e7;
-  --link: #1b64be;
-  --banner: #fff6e0;
+  --head: #e3f1fb;
+  --text: #1d2b3a;
+  --text-2: #5f7488;
+  --border: #d8e9f6;
+  --grid: #e4f0f9;
+  --hover: #f3f9fe;
+  --accent: #3b9ad9;
+  /* Link text needs 4.5:1 on white; the accent itself is ~3:1, so it is
+     used for bars, outlines and hover, and links use a deeper step. */
+  --link: #1f6fae;
+  --shadow: 0 1px 2px rgba(29, 43, 58, 0.04), 0 4px 14px rgba(59, 154, 217, 0.08);
+  --banner: #fff8e6;
+  --banner-border: #f6e2b0;
   --good: #0aac23;
   --warning: #fbb315;
   --serious: #f18a59;
@@ -19,14 +28,19 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --page: #0b0b0b;
-    --surface: #191919;
-    --text: #efefef;
-    --text-2: #9c9c9c;
-    --border: rgba(255, 255, 255, 0.10);
-    --grid: #303030;
-    --link: #6aabf1;
-    --banner: #2a2310;
+    --page: #0c1622;
+    --surface: #13212f;
+    --head: #172a3c;
+    --text: #e6eef6;
+    --text-2: #93a8bc;
+    --border: #22394f;
+    --grid: #1d3145;
+    --hover: #18293a;
+    --accent: #5fb4ec;
+    --link: #7cc3f2;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --banner: #2a2414;
+    --banner-border: #4a3d1c;
   }
 }
 
@@ -36,48 +50,62 @@ body {
   margin: 0;
   background: var(--page);
   color: var(--text);
-  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; }
+main { max-width: 1040px; margin: 0 auto; padding: 28px 24px 72px; }
 
 h1 { font-size: 26px; margin: 0 0 4px; }
-h2 { font-size: 18px; margin: 36px 0 12px; }
+h2 {
+  font-size: 18px;
+  margin: 44px 0 16px;
+  padding-left: 12px;
+  border-left: 4px solid var(--accent);
+}
 h3 { font-size: 16px; margin: 0; }
-h4 { font-size: 14px; margin: 0 0 6px; }
+h4 { font-size: 14px; margin: 0 0 8px; }
 
-a { color: var(--link); }
+a { color: var(--link); text-underline-offset: 2px; }
+a:hover { color: var(--accent); }
 code { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
 
 .muted { color: var(--text-2); }
 .small { font-size: 13px; }
 
+/* Header band */
+.page-head {
+  background: var(--head);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 22px 26px;
+}
 .page-head p { margin: 0; }
 
 .banner, .note {
-  margin: 20px 0 0;
-  padding: 10px 14px;
-  border-radius: 8px;
+  margin: 16px 0 0;
+  padding: 12px 18px;
+  border-radius: 12px;
   border: 1px solid var(--border);
 }
-.banner { background: var(--banner); }
+.banner { background: var(--banner); border-color: var(--banner-border); }
 .note { background: var(--surface); color: var(--text-2); }
 
 /* Stat tiles */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 16px;
   margin-top: 24px;
 }
 .tile {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 14px 16px;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  padding: 18px 20px;
 }
 .tile-label { color: var(--text-2); font-size: 13px; }
-.tile-value { font-size: 30px; font-weight: 600; margin-top: 2px; }
+.tile-value { font-size: 30px; font-weight: 600; margin-top: 4px; }
 
 /* Status: icon + label, never color alone. Label text stays in the text ink. */
 .badge { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-weight: 600; }
@@ -92,11 +120,13 @@ code { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
   overflow-x: auto;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
 }
 table { width: 100%; border-collapse: collapse; }
-th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--grid); }
+th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--grid); }
 th { font-size: 13px; font-weight: 600; color: var(--text-2); }
+tbody tr:hover { background: var(--hover); }
 tbody tr:last-child td { border-bottom: none; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 
@@ -104,27 +134,29 @@ tbody tr:last-child td { border-bottom: none; }
 .person {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 16px 18px;
-  margin-bottom: 14px;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  padding: 20px 22px;
+  margin-bottom: 18px;
 }
-.person:target { outline: 2px solid var(--link); }
+.person:target { outline: 2px solid var(--accent); outline-offset: 2px; }
 .person-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
 .person-head .badge { margin-left: auto; }
 
-.findings { list-style: none; margin: 12px 0 0; padding: 0; }
-.finding { padding: 10px 0; border-top: 1px solid var(--grid); }
+.findings { list-style: none; margin: 14px 0 0; padding: 0; }
+.finding { padding: 12px 0; border-top: 1px solid var(--grid); }
 .finding-head { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
 .signal { font-weight: 600; }
 .sev { padding-left: 10px; border-left: 3px solid; }
 .sev-high { border-color: var(--critical); }
 .sev-medium { border-color: var(--serious); }
 .sev-low { border-color: var(--text-2); }
-.reason { margin: 4px 0; }
+.reason { margin: 6px 0; }
 .evidence { font-size: 13px; color: var(--text-2); }
 
-.fixes { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--grid); }
+.fixes { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--grid); }
 .fixes ol { margin: 0; padding-left: 20px; }
-.fixes p { margin: 6px 0 0; }
+.fixes li { margin-bottom: 2px; }
+.fixes p { margin: 8px 0 0; }
 
 .about ul { margin: 0; padding-left: 20px; color: var(--text-2); }
