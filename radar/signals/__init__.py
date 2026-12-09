@@ -12,11 +12,14 @@ from typing import Callable, Iterable, Sequence
 
 from radar.models import Event, Finding, Identity
 from radar.signals import (
+    access_above_peers,
     ci_config_changed,
+    early_admin,
     external_access_granted,
     repo_made_public,
     secret_pushed,
     unreviewed_merge,
+    unused_admin,
 )
 
 Detector = Callable[..., list[Finding]]
@@ -29,6 +32,9 @@ ALL_SIGNALS: dict[str, Detector] = {
         external_access_granted,
         ci_config_changed,
         unreviewed_merge,
+        early_admin,
+        unused_admin,
+        access_above_peers,
     )
 }
 

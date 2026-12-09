@@ -6,7 +6,11 @@ from datetime import datetime
 from typing import Iterable
 
 from radar import config
-from radar.models import Event, EventKind, Finding, Identity
+from radar.models import Event, EventKind, Finding, Grant, Identity
+
+
+def grant_url(grant: Grant) -> str:
+    return grant.url or f"https://github.com/{grant.repo}/settings/access"
 
 
 def own_events(identity: Identity, events: Iterable[Event], kind: EventKind) -> list[Event]:
