@@ -18,11 +18,11 @@ from datetime import datetime
 from html import escape
 from importlib import resources
 from pathlib import Path
-from typing import Sequence
+from typing import Callable, Sequence
 
 from radar import config
 from radar.engine import analyze
-from radar.models import Finding, Level
+from radar.models import Action, Finding, Identity, Level
 from radar.scenarios import SCENARIO_TITLES, SCENARIOS
 from radar.scenarios.base import Scenario
 from radar.scoring import ScoreCard, points
@@ -138,8 +138,13 @@ def _finding(f: Finding, *, link: bool) -> str:
     )
 
 
-def _person(org: Scenario, card: ScoreCard, anchor: str, now: datetime, *, link: bool) -> str:
-    ident = org.person(card.identity_id).identity
+FixControls = Callable[[Action, Identity], str]
+
+
+def _person(
+    ident: Identity, card: ScoreCard, anchor: str, now: datetime, *,
+    link: bool, fix_controls: FixControls | None = None,
+) -> str:
     days_in = (now - ident.joined_at).days
     parts = [
         f'<section class="person" id="{_e(anchor)}">',
@@ -158,7 +163,10 @@ def _person(org: Scenario, card: ScoreCard, anchor: str, now: datetime, *, link:
             f"<h4>What would bring the score back to OK "
             f'<span class="muted">({card.points} {_ARROW} {card.points_after_fixes})</span></h4>',
             "<ol>",
-            *(f"<li>{_e(a.description)}</li>" for a in card.fixes),
+            *(
+                f"<li>{_e(a.description)}{fix_controls(a, ident) if fix_controls else ''}</li>"
+                for a in card.fixes
+            ),
             "</ol>",
             '<p class="muted small">Proposed only. Every fix needs a person to approve it.</p>',
             "</div>",
@@ -186,6 +194,37 @@ def _how_scoring_works() -> str:
     )
 
 
+SYNTHETIC_BANNER = (
+    '<p class="banner">Synthetic demo data. Every person, team and repository '
+    "on this page is made up; evidence links are shown as text only.</p>"
+)
+READ_ONLY_NOTE = (
+    '<p class="note">A score is a prompt to look, not a verdict. This page is read-only:\n'
+    "fixes are proposals that a person approves in the running app.</p>"
+)
+
+
+@dataclass(frozen=True)
+class Page:
+    """Everything about a dashboard page that is not the people and their scores.
+
+    Fields ending in `_html` are inserted as-is, so they must be built here or
+    in radar/live.py from constants and escaped values, never from raw data.
+    """
+
+    title: str
+    subtitle: str
+    csp: str = CSP
+    stylesheets: Sequence[str] = ("style.css",)
+    scripts: Sequence[str] = ()
+    banner_html: str = ""
+    note_html: str = READ_ONLY_NOTE
+    controls_html: str = ""
+    nav: Sequence[NavItem] = ()
+    link_evidence: bool = False
+    fix_controls: FixControls | None = None
+
+
 def render_dashboard(
     org: Scenario,
     cards: Sequence[ScoreCard],
@@ -195,11 +234,25 @@ def render_dashboard(
     link_evidence: bool = False,
     nav: Sequence[NavItem] = (),
 ) -> str:
+    """The static page for one synthetic scenario."""
     title, summary = scenario_title(org.name)
-    subtitle = f"{title} · {summary}" if summary else title
+    page = Page(
+        title=title,
+        subtitle=f"{title} · {summary}" if summary else title,
+        banner_html=SYNTHETIC_BANNER if synthetic else "",
+        nav=nav,
+        link_evidence=link_evidence,
+    )
+    return render_page([p.identity for p in org.people], cards, now, page)
+
+
+def render_page(
+    identities: Sequence[Identity], cards: Sequence[ScoreCard], now: datetime, page: Page
+) -> str:
+    """Pure: people and their score cards -> one HTML page."""
     by_id = {c.identity_id: c for c in cards}
     people = sorted(
-        (p.identity for p in org.people),
+        (i for i in identities if i.id in by_id),
         key=lambda i: (_LEVEL_ORDER[by_id[i.id].level], -by_id[i.id].points, i.name),
     )
     anchors = {ident.id: anchor_for(ident.id, n) for n, ident in enumerate(people)}
@@ -223,39 +276,34 @@ def render_dashboard(
         )
 
     details = [
-        _person(org, by_id[i.id], anchors[i.id], now, link=link_evidence)
+        _person(i, by_id[i.id], anchors[i.id], now,
+                link=page.link_evidence, fix_controls=page.fix_controls)
         for i in people
         if by_id[i.id].findings
     ]
-
-    banner = ""
-    if synthetic:
-        banner = (
-            '<p class="banner">Synthetic demo data. Every person, team and repository '
-            "on this page is made up; evidence links are shown as text only.</p>"
-        )
+    links = "\n".join(f'<link rel="stylesheet" href="{_e(href)}">' for href in page.stylesheets)
+    scripts = "".join(f'\n<script src="{_e(src)}" defer></script>' for src in page.scripts)
 
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="{CSP}">
+<meta http-equiv="Content-Security-Policy" content="{page.csp}">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Onboarding Radar · {_e(title)}</title>
-<link rel="stylesheet" href="style.css">
+<title>Onboarding Radar · {_e(page.title)}</title>
+{links}{scripts}
 </head>
 <body>
 <main>
 <header class="page-head">
 <h1>Onboarding Radar</h1>
 <p class="muted">Risky access and activity in the first 30 days of new hires · generated {fmt_date(now)}</p>
-<p class="scenario">{_e(subtitle)}</p>
+<p class="scenario">{_e(page.subtitle)}</p>
 </header>
-{_nav(nav)}
-{banner}
-<p class="note">A score is a prompt to look, not a verdict. This page is read-only:
-fixes are proposals that a person approves in the running app.</p>
+{_nav(page.nav)}
+{page.banner_html}
+{page.note_html}{page.controls_html}
 <div class="tiles">
 {_stat("New hires", len(people))}
 {_stat("Urgent", count[Level.URGENT], Level.URGENT)}
