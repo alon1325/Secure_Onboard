@@ -25,8 +25,19 @@ explains every score, and proposes fixes that a human must approve.
 - radar/peers.py   team baselines (median privileged count per team, per source)
 - radar/scenarios/ labeled synthetic orgs + an evaluator that reports detection rate and false positives
                    (`python -m radar evaluate`; add an edge-case person for each tuning decision)
-- radar/server.py  FastAPI dashboard + approve endpoint
-- tests/           pytest, mirrors the package layout
+- radar/roster.py  HR roster CSV: who is new, team, join date, account per source
+- radar/credentials.py  `Secret` (unprintable) from environment/.env; the only token reader
+- radar/actions.py approved Action -> concrete, re-validated steps; dry run by default
+- radar/audit.py   append-only JSONL audit of approvals (.radar/audit.log)
+- radar/server.py  FastAPI JSON API (read scores, approve fixes); `server` extra only
+- tests/           pytest, mirrors the package layout; GitHub is faked, never called
+
+## Running
+- `python -m radar score-demo` / `evaluate`: offline, synthetic.
+- `python -m radar scan --org ORG --roster roster.csv`: needs GITHUB_TOKEN (read-only).
+- `python -m radar serve [--scenario demo | --org ORG --roster FILE] [--allow-origin URL]`:
+  API on 127.0.0.1:8765; token in .radar/session.json. `--execute` (real org only)
+  lets approvals change GitHub using a separate GITHUB_WRITE_TOKEN.
 
 ## Adding a check (signal)
 1. New module `radar/signals/<area>/<name>.py` with `NAME = "<name>"` and `detect(...)`.
