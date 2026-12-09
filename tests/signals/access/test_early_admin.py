@@ -1,5 +1,5 @@
 from radar.models import Severity
-from radar.signals import early_admin
+from radar.signals.access import early_admin
 from tests.helpers import NOW, days_ago, identity
 
 

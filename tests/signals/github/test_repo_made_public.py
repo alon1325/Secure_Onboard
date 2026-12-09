@@ -1,8 +1,9 @@
-from radar.models import EventKind, Severity
-from radar.signals import repo_made_public
+from radar.models import Severity
+from radar.sources.github.vocab import GitHubEvent
+from radar.signals.github import repo_made_public
 from tests.helpers import NOW, event, identity
 
-VIS = EventKind.REPO_VISIBILITY_CHANGED
+VIS = GitHubEvent.REPO_VISIBILITY_CHANGED
 
 
 def test_fires_when_private_repo_made_public():

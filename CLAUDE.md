@@ -11,17 +11,43 @@ explains every score, and proposes fixes that a human must approve.
 - A test runs the demo and checks each storyline reaches its expected level.
 
 ## Architecture
-- radar/sources/   one module per source; each returns normalized Event and Identity objects
-- radar/signals/   one function per signal: (identity, events, peers) -> list[Finding]
+- radar/models.py  source-neutral types: Identity (with accounts per source), Grant
+                   (resource + `privileged` flag), Event (namespaced `kind`), Action, Finding
+- radar/sources/   one package per source (vocab, client, normalize); see the Source
+                   protocol in radar/sources/__init__.py
+- radar/signals/   one module per signal: (identity, events, peers, *, now) -> list[Finding],
+                   discovered automatically. github/ = GitHub-specific events;
+                   access/ = privileged-access signals that work for every source
 - radar/scoring.py severity points, levels, always-urgent rules, "what lowers the score"
                    (fewest Actions that reach OK, given an outcome function)
 - radar/engine.py  runs signals per identity, scores, and simulates Actions
-                   (re-runs signals on the changed state) to plan fixes
-- radar/peers.py   team baselines (median admin repo count per team)
+                   (re-runs signals on the changed state) to plan fixes; no source-specific code
+- radar/peers.py   team baselines (median privileged count per team, per source)
 - radar/scenarios/ labeled synthetic orgs + an evaluator that reports detection rate and false positives
                    (`python -m radar evaluate`; add an edge-case person for each tuning decision)
 - radar/server.py  FastAPI dashboard + approve endpoint
 - tests/           pytest, mirrors the package layout
+
+## Adding a check (signal)
+1. New module `radar/signals/<area>/<name>.py` with `NAME = "<name>"` and `detect(...)`.
+   Use an existing folder or a new one (e.g. `cloud/`, `network/`) with an `__init__.py`.
+2. Add `"<name>": Severity.X` to `SIGNAL_SEVERITY` in config.py (and to
+   `ALWAYS_URGENT_SIGNALS` if it should be). Thresholds go in config.py too.
+3. Build Findings with `make_finding` and an Action (`make_action` / `event_action`);
+   reason = what happened + why it matters, in plain English.
+4. Tests at `tests/signals/<area>/test_<name>.py`: one case that fires, one similar
+   case that does not. Add a labeled person to a scenario, then run `evaluate`.
+The registry finds the module by itself; tests fail if step 2 or 4 is missing.
+
+## Adding a source (AWS, Okta, a firewall...)
+1. `radar/sources/<name>/vocab.py`: SOURCE, event kinds and action kinds as StrEnum
+   with values `"<name>.<thing>"`, and which roles count as privileged.
+2. `client.py` does all I/O; `normalize.py` turns payloads into Events and Grants
+   (pure, tested on synthetic payloads). Match people through the roster.
+3. Set `Grant.privileged` correctly and early_admin, unused_admin and
+   access_above_peers work for the new source with no other change.
+4. If it has privileged grants, its executor must implement `<name>.revoke_privilege`.
+No change to models.py, engine.py or scoring.py should be needed; if it is, say why.
 
 ## Rules
 - Every Finding has: signal name, date, source, evidence URL, plain-English reason.

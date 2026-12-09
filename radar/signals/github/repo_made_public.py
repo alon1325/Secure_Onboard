@@ -5,8 +5,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Iterable, Sequence
 
-from radar.models import ActionKind, Event, EventKind, Finding, Identity
-from radar.signals._common import make_action, make_finding, own_events, short_repo
+from radar.models import Event, Finding, Identity
+from radar.signals._common import event_action, make_finding, own_events, short_name
+from radar.sources.github.vocab import GitHubAction, GitHubEvent
 
 NAME = "repo_made_public"
 
@@ -19,9 +20,10 @@ def detect(
     now: datetime,
 ) -> list[Finding]:
     findings = []
-    for e in own_events(identity, events, EventKind.REPO_VISIBILITY_CHANGED):
+    for e in own_events(identity, events, GitHubEvent.REPO_VISIBILITY_CHANGED):
         if e.details.get("to") != "public" or e.details.get("from") == "public":
             continue
+        repo = short_name(e.resource)
         findings.append(
             make_finding(
                 NAME,
@@ -30,15 +32,14 @@ def detect(
                 source=e.source,
                 evidence_url=e.url,
                 reason=(
-                    f"{identity.name} made {short_repo(e.repo)} public. "
+                    f"{identity.name} made {repo} public. "
                     "Its code and full history are now visible to anyone on the internet."
                 ),
-                action=make_action(
-                    ActionKind.MAKE_PRIVATE,
+                action=event_action(
+                    GitHubAction.MAKE_PRIVATE,
                     identity,
-                    f"Set {short_repo(e.repo)} back to private and check what was exposed.",
-                    repos=[e.repo],
-                    event_ids=[e.id],
+                    e,
+                    f"Set {repo} back to private and check what was exposed.",
                 ),
             )
         )

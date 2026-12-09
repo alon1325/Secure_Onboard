@@ -1,8 +1,9 @@
-from radar.models import EventKind, Severity
-from radar.signals import external_access_granted
+from radar.models import Severity
+from radar.sources.github.vocab import GitHubEvent
+from radar.signals.github import external_access_granted
 from tests.helpers import NOW, event, identity
 
-INVITE = EventKind.COLLABORATOR_INVITED
+INVITE = GitHubEvent.COLLABORATOR_ADDED
 
 
 def test_fires_when_external_user_invited():

@@ -1,8 +1,9 @@
-from radar.models import EventKind, Severity
-from radar.signals import secret_pushed
+from radar.models import Severity
+from radar.sources.github.vocab import GitHubEvent
+from radar.signals.github import secret_pushed
 from tests.helpers import NOW, event, identity
 
-ALERT = EventKind.SECRET_SCANNING_ALERT
+ALERT = GitHubEvent.SECRET_SCANNING_ALERT
 
 
 def test_fires_on_secret_alert_for_own_push():

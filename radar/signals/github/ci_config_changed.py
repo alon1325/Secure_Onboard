@@ -6,8 +6,9 @@ from datetime import datetime
 from typing import Iterable, Sequence
 
 from radar import config
-from radar.models import ActionKind, Event, EventKind, Finding, Identity
-from radar.signals._common import make_action, make_finding, own_events, short_repo
+from radar.models import Event, Finding, Identity
+from radar.signals._common import event_action, make_finding, own_events, short_name
+from radar.sources.github.vocab import GitHubAction, GitHubEvent
 
 NAME = "ci_config_changed"
 
@@ -32,10 +33,11 @@ def detect(
     now: datetime,
 ) -> list[Finding]:
     findings = []
-    for e in own_events(identity, events, EventKind.PUSH):
+    for e in own_events(identity, events, GitHubEvent.PUSH):
         ci_files = [p for p in e.details.get("files", []) if is_ci_path(p)]
         if not ci_files:
             continue
+        files = ", ".join(ci_files)
         findings.append(
             make_finding(
                 NAME,
@@ -44,15 +46,14 @@ def detect(
                 source=e.source,
                 evidence_url=e.url,
                 reason=(
-                    f"{identity.name} changed the build pipeline of {short_repo(e.repo)} "
-                    f"({', '.join(ci_files)}). Pipelines run with deploy credentials."
+                    f"{identity.name} changed the build pipeline of {short_name(e.resource)} "
+                    f"({files}). Pipelines run with deploy credentials."
                 ),
-                action=make_action(
-                    ActionKind.REVIEW_CHANGE,
+                action=event_action(
+                    GitHubAction.REVIEW_CHANGE,
                     identity,
-                    f"Ask a pipeline owner to review the change to {', '.join(ci_files)}.",
-                    repos=[e.repo],
-                    event_ids=[e.id],
+                    e,
+                    f"Ask a pipeline owner to review the change to {files}.",
                 ),
             )
         )

@@ -1,7 +1,7 @@
 import pytest
 
 from radar import config
-from radar.models import Action, ActionKind, Level
+from radar.models import Action, Level, revoke_privilege_kind
 from radar.scoring import (
     candidate_actions,
     in_window,
@@ -94,7 +94,7 @@ def test_fixes_always_include_always_urgent_findings():
 
 
 def test_one_action_can_clear_several_findings():
-    downgrade = Action(ActionKind.DOWNGRADE_ADMIN, "u1", "downgrade a, b", repos=("a", "b"))
+    downgrade = Action(revoke_privilege_kind("github"), "github", "u1", "downgrade a, b", drops_privilege=("a", "b"))
     findings = [
         finding("early_admin", action=downgrade),
         finding("access_above_peers", action=downgrade),
@@ -107,8 +107,8 @@ def test_one_action_can_clear_several_findings():
 
 
 def test_same_effect_with_different_wording_is_one_action():
-    a1 = Action(ActionKind.DOWNGRADE_ADMIN, "u1", "wording one", repos=("b", "a"))
-    a2 = Action(ActionKind.DOWNGRADE_ADMIN, "u1", "wording two", repos=("a", "b"))
+    a1 = Action(revoke_privilege_kind("github"), "github", "u1", "wording one", drops_privilege=("b", "a"))
+    a2 = Action(revoke_privilege_kind("github"), "github", "u1", "wording two", drops_privilege=("a", "b"))
     findings = [finding("early_admin", action=a1), finding("access_above_peers", action=a2)]
     assert len(candidate_actions(findings)) == 1
 

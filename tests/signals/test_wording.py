@@ -5,8 +5,8 @@ import pytest
 from radar import config
 from radar.engine import analyze
 from radar.scenarios.demo_org import ORG, build_demo_org
-from radar.signals._common import fmt_date, repo_list, short_repo
-from radar.signals.secret_pushed import article
+from radar.signals._common import fmt_date, plural, resource_list, short_name
+from radar.signals.github.secret_pushed import article
 from tests.helpers import NOW
 
 
@@ -20,13 +20,20 @@ from tests.helpers import NOW
         ([f"acme/r{i}" for i in range(6)], "6 repositories: r0, r1, r2 and 3 more"),
     ],
 )
-def test_repo_list(repos, expected):
-    assert repo_list(repos) == expected
+def test_resource_list(repos, expected):
+    assert resource_list(repos, "repository") == expected
 
 
-def test_short_repo_and_date():
-    assert short_repo("acme-demo/payments-api") == "payments-api"
-    assert short_repo("payments-api") == "payments-api"
+def test_plural():
+    assert plural("repository", 2) == "repositories"
+    assert plural("repository", 1) == "repository"
+    assert plural("AWS account", 3) == "AWS accounts"
+    assert plural("gateway", 2) == "gateways"
+
+
+def test_short_name_and_date():
+    assert short_name("acme-demo/payments-api") == "payments-api"
+    assert short_name("payments-api") == "payments-api"
     assert fmt_date(NOW) == "1 Jun 2026"
 
 
